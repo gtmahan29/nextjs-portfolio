@@ -1,8 +1,9 @@
-import {Rise, Words} from "./staged-words";
-import {STATIONS} from "./data";
+import type { CSSProperties } from "react";
+import { Rise, Words } from "./staged-words";
+import { STATIONS } from "./data";
 import IdeaTicker from "./idea-ticker";
 
-/** The introduction shares the journey's canvas and scroll conductor; its lines are staged by the runtime. */
+/** Original 3D Golden Cube introduction (preserved cleanly; activate anytime via /?legacyIntro=1). */
 export default function JourneyTransition() {
   return (
     <section className="jny-entry" aria-labelledby="journey-entry-title">
@@ -22,7 +23,7 @@ export default function JourneyTransition() {
       </div>
       {/* The six glass faces become the six stages; the runtime morphs and places each one. */}
       <div className="jny-glyphs" aria-hidden="true">
-        {STATIONS.map(st => <svg className="jny-glyph" key={st.id} viewBox="-1.3 -1.3 2.6 2.6" style={{"--c": st.color} as React.CSSProperties}>
+        {STATIONS.map(st => <svg className="jny-glyph" key={st.id} viewBox="-1.3 -1.3 2.6 2.6" style={{ "--c": st.color } as CSSProperties}>
           <defs><linearGradient id={`glyph-fill-${st.id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".45" stopColor={st.color} /><stop offset="1" stopColor={st.color} /></linearGradient></defs>
           <path fill={`url(#glyph-fill-${st.id})`} d="M0 0Z" />
         </svg>)}

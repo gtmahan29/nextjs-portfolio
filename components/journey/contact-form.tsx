@@ -46,6 +46,9 @@ export default function ContactForm() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    const requested = new URLSearchParams(location.search).get("plan");
+    const selected = PLANS.find(item => item.id === requested);
+    if (selected) setPlan(selected.id);
     const pick = (event: Event) => {
       const id = (event as CustomEvent<PlanId>).detail;
       if (PLANS.some((p) => p.id === id)) setPlan(id);

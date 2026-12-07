@@ -978,6 +978,8 @@ body:has(.st-review) .jny-header { display: none; }
 
 
 .opal-keyboard-model{position:relative;width:100%;aspect-ratio:5/4;pointer-events:none}
+.opal-keyboard-model > img { position:absolute; inset:0; width:100%; height:100%; }
+.opal-keyboard-model[data-model-ready] > img, .opal-keyboard-model:not([data-model-ready]) canvas { visibility:hidden; }
 .opal-keyboard-model canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 /* One scroll score: physical keyboard → measured wireframe → finished interface. */
 .keyboard-build{position:absolute;inset:0;isolation:isolate;--entry:0;--finish:0;--guides:0}
@@ -1781,7 +1783,6 @@ ul.jny-assure { list-style: none; display: grid; grid-template-columns: repeat(3
    --------------------------------------------------------------------------- */
 @property --glow { syntax: "<color>"; inherits: true; initial-value: #f59e0b; }
 html[data-loading="true"] { overflow: hidden; }
-html[data-seen] .pl-root { display: none; }
 /* Keyboard users can jump past the 3D journey; invisible until focused. */
 .jny-skip { position: fixed; left: 16px; top: 12px; z-index: 1000; padding: 10px 18px; border-radius: 999px; background: #132034; color: #fff; font-weight: 600; text-decoration: none; transform: translateY(-160%); }
 .jny-skip:focus-visible { transform: none; outline: 2px solid #8fb4ff; outline-offset: 3px; }
@@ -1796,7 +1797,7 @@ html[data-seen] .pl-root { display: none; }
     radial-gradient(55% 45% at 0% 0%, #efeafd 0%, rgba(239,234,253,0) 70%),
     radial-gradient(50% 45% at 100% 100%, #fdf1e4 0%, rgba(253,241,228,0) 70%),
     #f4f5f9;
-  transition: transform 1.3s var(--pl-e) .08s;
+  transition: transform .48s ease-out;
   will-change: transform;
 }
 /* A soft light in the colour of the phase, behind the shape (a state colour, not a motion). */
@@ -1813,6 +1814,10 @@ html[data-seen] .pl-root { display: none; }
 .pl-kicker { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: #6f6a84; }
 
 .pl-stage { position: relative; display: grid; justify-items: center; transition: transform 1.3s var(--pl-e); will-change: transform; }
+.pl-boot, .pl-art { grid-area:1 / 1; }
+.pl-boot { place-self:center; width:clamp(68px,9vw,110px); aspect-ratio:1; background:#8b5cf6; border-radius:35%; animation:pl-breathe 1s ease-in-out infinite alternate; }
+@keyframes pl-breathe { from { transform:scale(.82) rotate(-12deg); } to { transform:scale(1) rotate(12deg); } }
+.pl-root[data-art-ready] .pl-boot { visibility:hidden; }
 .pl-art { display: block; width: clamp(230px, 25vw, 320px); aspect-ratio: 1; }
 
 /* Progress, centred under the shape. Every move here is a CSS transform on the shared spring, so it
@@ -1820,8 +1825,7 @@ html[data-seen] .pl-root { display: none; }
    and a busy main thread cannot make the motion stutter. */
 .pl-progress { display: grid; justify-items: center; width: var(--rw); margin-top: 4px; }
 
-/* The counter: odometer reels. The ones reel holds 0..100 in a row, so a jump of 16 rolls through
-   16 digits on one spring (and rolls a touch past, then back). */
+/* The counter: odometer reels. Each reel contains one cycle of digits. */
 .pl-count {
   --dh: 1.3em; /* one digit cell: taller than the glyphs, so no neighbour shows */
   display: flex; align-items: center; height: var(--dh); overflow: hidden;
@@ -1910,3 +1914,16 @@ html[data-seen] .pl-root { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .pl-root *, .pl-root { animation: none !important; transition: none !important; }
 }
+
+/* Let 100% settle before the exit starts. */
+.pl-count, .pl-reel, .pl-seg i, .pl-head { transition-duration: .38s; }
+.pl-label { transition-duration: .32s; transition-delay: .05s; }
+.pl-root[data-done] .pl-seg { transition-duration: .28s; }
+
+.hero-start-scene:not(.is-ready) { background:linear-gradient(#4b83b5,#99c7e6 52%,#fff); }
+.hero-start-poster, .hero-start-poster img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.hero-start-scene:not(.is-ready) > canvas,
+.hero-start-scene.is-ready .hero-start-poster { visibility:hidden; }
+.hero-portal.hero-start[data-unavailable] { height:100svh; min-height:560px; }
+
+.jny-root:not(:has(.lumen-hall)) .jny-process { --laptop-span: 0vh; }

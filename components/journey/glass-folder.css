@@ -130,7 +130,8 @@
 }
 .jny-root .glass-archive-index button[aria-current] { color: var(--jny-card); background: var(--jny-chapter-ink); }
 .jny-root .glass-archive[data-scene-rendered] .glass-archive-index button[aria-current] { background: transparent; }
-.glass-archive-static { position: absolute; inset: 27% var(--archive-gutter) 20%; display: grid; place-items: center; }
+.glass-archive[data-scene-rendered="true"] .glass-archive-static { display: none; }
+.glass-archive-static { z-index: 2; position: absolute; inset: 27% var(--archive-gutter) 20%; display: grid; place-items: center; }
 .jny-root .glass-archive-static button {
   width: min(100%, 620px);
   padding: 8px;

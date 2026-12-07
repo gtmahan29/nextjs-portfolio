@@ -6,10 +6,18 @@ import { useEffect } from "react";
 export default function HeaderTheme() {
   useEffect(() => {
     const header = document.querySelector<HTMLElement>(".jny-header");
-    const targets = Array.from(document.querySelectorAll<HTMLElement>(".jny-root .jny-closing, .jny-root .wp-why, .jny-root .wp-pricing, .jny-root .jny-footer, .jny-root .st-hall.jny-dark, .jny-root .glass-archive"));
+    const targets = Array.from(document.querySelectorAll<HTMLElement>(".jny-root .jny-closing, .jny-root .wp-why, .jny-root .wp-pricing, .jny-root .jny-footer, .jny-root .st-hall.jny-dark, .jny-root .glass-archive, .jny-root .so-opening.jny-bare, .jny-root .sst.jny-bare, .jny-root .sst.jny-dark"));
     if (!header || !targets.length) return;
     let io: IntersectionObserver | undefined;
     const under = new Set<Element>();
+    const apply = () => {
+      const list = Array.from(under);
+      // Full-bleed scenes (.jny-bare) only switch the header to light-on-dark; they get no frosted bar.
+      const dark = list.some((el) => el.classList.contains("jny-dark"));
+      header.classList.toggle("jny-header-glass", list.some((el) => !el.classList.contains("jny-bare")));
+      header.classList.toggle("jny-header-dark", dark);
+      header.dataset.themeDark = String(dark);
+    };
     const connect = () => {
       io?.disconnect();
       under.clear();
@@ -18,12 +26,7 @@ export default function HeaderTheme() {
       io = new IntersectionObserver(
         (entries) => {
           entries.forEach((e) => (e.isIntersecting ? under.add(e.target) : under.delete(e.target)));
-          const list = Array.from(under);
-          // Full-bleed scenes (.jny-bare) only switch the header to light-on-dark; they get no frosted bar.
-          const dark = list.some((el) => el.classList.contains("jny-dark"));
-          header.classList.toggle("jny-header-glass", list.some((el) => !el.classList.contains("jny-bare")));
-          header.classList.toggle("jny-header-dark", dark);
-          header.dataset.themeDark = String(dark);
+          apply();
         },
         { rootMargin: `0px 0px ${-(innerHeight - header.offsetHeight)}px 0px` }
       );
@@ -31,8 +34,10 @@ export default function HeaderTheme() {
     };
     connect();
     window.addEventListener("resize", connect);
+    window.addEventListener("jny-header-refresh", apply);
     return () => {
       window.removeEventListener("resize", connect);
+      window.removeEventListener("jny-header-refresh", apply);
       io?.disconnect();
     };
   }, []);

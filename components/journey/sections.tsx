@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Outfit } from "next/font/google";
 import { ASSURANCES, CONTACT_EMAIL, ENGAGEMENTS, FAQ, PRINCIPLES, TESTIMONIALS } from "./data";
@@ -172,38 +173,40 @@ export function WordmarkDefs() {
   );
 }
 
-const JOURNEY_NAV_LINKS = [
-  { href: "#journey", label: "Process" },
-  { href: "#project-archive", label: "Work" },
-  { href: "#studio", label: "Services" },
-  { href: "#pricing", label: "Pricing" },
+const journeyLinks = (studio: boolean) => [
+  { href: studio ? "/#journey" : "#journey", label: "Process" },
+  { href: studio ? "#project-archive" : "/studio#project-archive", label: "Work" },
+  { href: studio ? "#studio" : "/studio", label: "Services" },
+  { href: studio ? "#pricing" : "/studio#pricing", label: "Pricing" },
   { href: "/about", label: "About" },
 ];
-const QUESTIONS_LINK = { href: "#faq", label: "Questions" };
 
-export function JourneyHeader() {
+
+export function JourneyHeader({ studio = false } = {}) {
+  const links = journeyLinks(studio);
+  const questions = { href: studio ? "/#faq" : "#faq", label: "Questions" };
   return (
     <header className="jny-header">
-      <a className="jny-skip" href="#work">Skip to the work</a>
+      <Link prefetch={false} className="jny-skip" href={studio ? "#project-archive" : "/studio#project-archive"}>Skip to the work</Link>
       <nav aria-label="Primary" className="jny-desktop-nav">
-        {JOURNEY_NAV_LINKS.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}
+        {links.map(({ href, label }) => <Link prefetch={false} key={href} href={href}>{label}</Link>)}
       </nav>
       <div className="jny-header-brand">
-        <a className="jny-logo" href="#top" aria-label="Codaine home">
+        <Link prefetch={false} className="jny-logo" href={studio ? "/" : "#top"} aria-label="Codaine home">
           <svg viewBox="0 0 2316 396" aria-hidden="true">
             <use href="#jny-wm" />
           </svg>
-        </a>
+        </Link>
         <SoundToggle />
       </div>
       <div className="jny-hcta">
-        <a className="jny-pill jny-ghost" href={QUESTIONS_LINK.href}>
-          {QUESTIONS_LINK.label}
-        </a>
-        <a className="jny-pill jny-solid" href="#contact">
+        <Link prefetch={false} className="jny-pill jny-ghost" href={questions.href}>
+          {questions.label}
+        </Link>
+        <Link prefetch={false} className="jny-pill jny-solid" href={studio ? "/#contact" : "#contact"}>
           Start a project
-        </a>
-        <MobileNavigation links={[...JOURNEY_NAV_LINKS, QUESTIONS_LINK]} />
+        </Link>
+        <MobileNavigation links={[...links, questions]} />
       </div>
     </header>
   );
@@ -364,7 +367,7 @@ export function FinalCta() {
   );
 }
 
-export function JourneyFooter() {
+export function JourneyFooter({ studio = false } = {}) {
   return (
     <footer className={`jny-footer jny-dark ${closingFont.className}`}>
       <div className="jny-wrap">
@@ -375,12 +378,8 @@ export function JourneyFooter() {
         </div>
         <div className="row">
           <nav aria-label="Footer">
-            <a href="/about">About Mahan</a>
-            <a href="#journey">Process</a>
-            <a href="#project-archive">Work</a>
-            <a href="#studio">Services</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#faq">Questions</a>
+            {journeyLinks(studio).map(({ href, label }) => <Link key={label} prefetch={false} href={href}>{label}</Link>)}
+            <Link prefetch={false} href={studio ? "/#faq" : "#faq"}>Questions</Link>
           </nav>
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
           <a className="top" href="#top">

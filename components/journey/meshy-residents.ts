@@ -198,6 +198,7 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
     root.userData.tripState=r.state;root.userData.destinationPurpose=trip.purpose;
   }
 
+  const viewPosition = new THREE.Vector3();
   async function load() {
     const loader = new GLTFLoader();
     // Common uniforms first. Each file is fetched/decoded once, and only if someone uses it.
@@ -205,9 +206,13 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
     // the three clips the scene plays and a 512 px colour map, instead of 5–25 MB files whose
     // 4096 px textures alone can push iOS Safari over its memory limit.
     const folder = getSceneQuality().tier === "low" ? "/3d-models-glb/mobile/" : "/3d-models-glb/";
-    for (const index of [2, 0, 1, 4, 5, 3]) {
+    const pending = [2, 0, 1, 4, 5, 3].filter(index => layout.members.some(member => member.asset === index));
+    const distance = (index: number) => layout.members.reduce((nearest, member) =>
+      member.asset === index ? Math.min(nearest, member.position.distanceToSquared(viewPosition)) : nearest, Infinity);
+    while (pending.length) {
+      pending.sort((a, b) => distance(a) - distance(b));
+      const index = pending.shift()!;
       if (disposed) return;
-      if (!layout.members.some(member => member.asset === index)) continue;
       const filename = MESHY_ASSETS[index].file;
       try {
         const response = await fetch(`${folder}${filename}`, { signal: controller.signal });
@@ -226,18 +231,18 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
         }
         await options.prepare?.(batch);
         if (disposed) return;
-        population.add(batch); options.onReady();
+        population.add(batch); populationReady=true; navigationClock=Infinity; options.onReady();
       } catch (error) {
         if (!disposed) console.error(`Meshy population failed to load: ${filename}`, error);
       }
     }
-    populationReady=true;navigationClock=Infinity;
   }
 
   return {
     residents, layout, get navigation(){return navigation;},
     update(dt: number, reducedMotion: boolean, cameraPosition?: THREE.Vector3, frustum?: THREE.Frustum) {
       if (disposed) return;
+      if (cameraPosition) viewPosition.copy(cameraPosition);
       if (!started) { started = true; void load(); }
       decor.children.forEach(set => {
         visibilitySphere.center.copy(set.position); visibilitySphere.center.y = 2; visibilitySphere.radius = 65;
@@ -245,7 +250,7 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
           && (!frustum || frustum.intersectsSphere(visibilitySphere));
       });
       navigationClock+=dt;
-      if(navigationClock>=2){navigation=obstacles();navigationClock=0;}
+      if(populationReady&&navigationClock>=2){navigation=obstacles();navigationClock=0;}
       if(populationReady)residents.filter(r=>r.member.trip&&!r.initialized).forEach(initializeTrip);
       visibilitySphere.radius = 7;
       if (!reducedMotion) groups.forEach(group => { group.time += dt; });

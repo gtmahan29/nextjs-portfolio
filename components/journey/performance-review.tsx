@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { smoothScrollTo } from "../smooth-scroll";
 import { FOCUS } from "./data";
@@ -34,12 +35,8 @@ export default function PerformanceReview() {
   return <nav ref={diagnostic} aria-label="Performance review" style={{position:"fixed",bottom:12,right:12,zIndex:10000,background:"#fff",color:"#111",padding:8,border:"1px solid #aaa",display:"flex",flexWrap:"wrap",maxWidth:"calc(100vw - 24px)",gap:8,fontSize:12}}>
     <button onClick={()=>smoothScrollTo(0)}>Hero</button>
     {[1,2,3,4,5,6,7].map(n=><button key={n} onClick={()=>journey(n)}>Phase {n}</button>)}
-    <button onClick={()=>smoothScrollTo(document.getElementById("studio")!.getBoundingClientRect().top+scrollY)}>Showroom</button>
-    {[.15,.4,.7,.94].map(p=><button key={p} onClick={()=>{
-      const end=document.getElementById('studio')!.getBoundingClientRect().top+scrollY;
-      smoothScrollTo(end-innerHeight*3.4*(1-p));
-    }}>Laptop {Math.round(p*100)}%</button>)}
-    <button onClick={()=>smoothScrollTo(document.getElementById("project-archive")!.getBoundingClientRect().top+scrollY)}>Work</button>
+    <Link href="/studio?scenePerf#studio">Showroom</Link>
+    <Link href="/studio?scenePerf#project-archive">Work</Link>
     <button onClick={()=>{timing.current={count:0,max:0,duringScroll:0,lastInput:-Infinity};if(diagnostic.current)diagnostic.current.dataset.longTasks=JSON.stringify(timing.current);}}>Reset timing</button>
   </nav>;
 }

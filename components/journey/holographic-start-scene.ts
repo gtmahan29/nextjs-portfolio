@@ -9,7 +9,9 @@ import { createStartMotion, HERO } from "./hero-start-motion";
 import { createPressImpact } from "./start-press-impact";
 import { createSpring } from "./motion-curve";
 import { play } from "./sfx";
-import { reportLoad } from "./page-loader";
+import { prepareGlassPass, preparePrograms, yieldToMain } from "./scene-loading";
+import { loadStudioLighting } from "./studio-lighting";
+import { disposeSceneResources } from "./scene-resources";
 import { getSceneQuality, scenePixelRatio } from "./scene-quality";
 
 /** The cap stands this much taller out of its chassis (model units): a longer, deeper press. */
@@ -19,18 +21,7 @@ const TILE = .8, TILE_RADIUS = .24, MARK_H = .48, MARK_X = -.0045, MARK_Z = -.24
 /** The flight: how far up (screens) and back (units) the key goes, and how much of that the camera follows. */
 const RISE = .34, DEPTH = 18, FOLLOW = .4, FOLLOW_LAG = .32;
 
-export async function mountStartScene(host: HTMLDivElement, onReady: () => void) {
-  const quality = getSceneQuality();
-  const lowPower = quality.tier === "low";
-  const powerPreference = lowPower ? "low-power" : "default";
-  const renderer = new THREE.WebGLRenderer({ antialias: quality.antialias, alpha:true, powerPreference });
-  renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
-  host.appendChild(renderer.domElement);
-  const scene = new THREE.Scene();
-  scene.background = null;
-  const camera = new THREE.PerspectiveCamera(32, 1, .1, 100);
+function renderStudioLighting(renderer: THREE.WebGLRenderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   const cardCanvas=document.createElement("canvas"); cardCanvas.width=cardCanvas.height=128;
@@ -44,8 +35,73 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
     const card=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:cardTexture,color:new THREE.Color(power,power,power),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
     card.position.set(x,y,z); card.lookAt(0,1,0); room.add(card);
   }
-  const environment = pmrem.fromScene(room, .01);
-  scene.environment = environment.texture;
+  try {
+    return pmrem.fromScene(room, .01);
+  } finally {
+    room.dispose();
+    cardTexture.dispose();
+    pmrem.dispose();
+  }
+}
+
+export async function mountStartScene(host: HTMLDivElement, signal: AbortSignal, onReady: () => void, onError: (error: unknown) => void) {
+  const quality = getSceneQuality();
+  const lowPower = quality.tier === "low";
+  const powerPreference = lowPower ? "low-power" : "default";
+  const [sky, lighting, model] = await Promise.allSettled([
+    createHeroClouds().then(clouds => {
+      if (!signal.aborted) host.dataset.loadStage = "model";
+      return clouds;
+    }),
+    loadStudioLighting("/holographic-start/studio-lighting.bin.gz", signal),
+    fetch("/holographic-start/holographic-start.glb?v=continuous-glass-4", {signal}).then(response => {
+      if (!response.ok) throw new Error(`Start model returned HTTP ${response.status}`);
+      return response.arrayBuffer();
+    }),
+  ]);
+  if (signal.aborted || sky.status === "rejected" || model.status === "rejected") {
+    if (sky.status === "fulfilled") sky.value.dispose();
+    if (lighting.status === "fulfilled") lighting.value?.dispose();
+    signal.throwIfAborted();
+    if (sky.status === "rejected") throw sky.reason;
+    if (model.status === "rejected") throw model.reason;
+  }
+  if (sky.status !== "fulfilled" || model.status !== "fulfilled") return;
+  const clouds = sky.value;
+  const bakedLighting = lighting.status === "fulfilled" ? lighting.value : undefined;
+  host.dataset.loadStage = "render";
+  try { await yieldToMain(signal); } catch (error) { clouds.dispose(); bakedLighting?.dispose(); throw error; }
+  let renderer: THREE.WebGLRenderer, cloudRenderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: quality.antialias, alpha:true, powerPreference });
+    try {
+      cloudRenderer = new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference});
+    } catch (error) {
+      renderer.dispose(); renderer.forceContextLoss(); throw error;
+    }
+  } catch (error) {
+    clouds.dispose(); bakedLighting?.dispose(); throw error;
+  }
+  renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = null;
+  const camera = new THREE.PerspectiveCamera(32, 1, .1, 100);
+  let environment: THREE.DataTexture | THREE.WebGLRenderTarget;
+  try {
+    environment = bakedLighting ?? renderStudioLighting(renderer);
+  } catch (error) {
+    clouds.dispose();
+    cloudRenderer.dispose();
+    renderer.dispose();
+    cloudRenderer.forceContextLoss();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+    throw error;
+  }
+  scene.environment = environment instanceof THREE.Texture ? environment : environment.texture;
   const section=host.closest<HTMLElement>(".hero-start")!;
   const content=host.querySelector<HTMLElement>(".hero-start-next");
   const hit=section.querySelector<HTMLButtonElement>(".hero-start-hit");
@@ -77,12 +133,11 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
   hit?.addEventListener("blur",onCancel);
   window.addEventListener("keydown",onPageKeyDown);window.addEventListener("keyup",onPageKeyUp);window.addEventListener("blur",onBlur);
   // The key arrives on the shared spring a moment after the sky opens; its edge light answers hover and impact.
-  const entry=createSpring(0),glow=createSpring(0),arrivalSpin=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0);let readyAt=-1,edgeMaterial:THREE.MeshStandardMaterial|undefined,lastCap="";
+  const glow=createSpring(0);let edgeMaterial:THREE.MeshStandardMaterial|undefined,lastCap="";
   const reviewValue=process.env.NODE_ENV!=="production"?new URLSearchParams(location.search).get("heroReview"):null;
   const review=reviewValue!==null&&Number.isFinite(Number(reviewValue));
-  const readUnits=()=>review?Math.max(0,Math.min(8.5,Number(reviewValue))):Math.max(0,-section.getBoundingClientRect().top/Math.max(1,host.clientHeight));
-  room.dispose();
-  cardTexture.dispose();
+  let heroTop = 0, height = 0;
+  const readUnits=()=>review?Math.max(0,Math.min(8.5,Number(reviewValue))):Math.max(0,(scrollY-heroTop)/Math.max(1,height));
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b4d6, .65));
   const key = new THREE.DirectionalLight(0xffffff, 2.5);
   key.position.set(-3, 8, 4);
@@ -105,36 +160,42 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
   const squash=createSpring(0);let lastBow=0;
   pivot.scale.setScalar(.64);
   const press = new THREE.Group(); pivot.add(press);
-  const clouds=await createHeroClouds();
-  reportLoad("sky",1);
-  const cloudRenderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference});
   cloudRenderer.domElement.className="hero-start-cloud-canvas";
   cloudRenderer.domElement.setAttribute("aria-hidden","true");
   renderer.domElement.className="hero-start-product-canvas";
   renderer.domElement.setAttribute("aria-hidden","true");
   host.appendChild(cloudRenderer.domElement);
   let cloudDirty=true, lastCloudTime=-Infinity, cloudScroll=0,cloudCoverage=1,cloudArrival=0,whiteout=0;
-  const renderHero=(time=performance.now())=>{
-    if (cloudDirty || (!reduced && cloudCoverage>.001 && time-lastCloudTime>=1000/20)) {
+  const renderHero=(time: number, drawProduct: boolean)=>{
+    if (cloudDirty || (!reduced && cloudCoverage>.001 && time-lastCloudTime>=1000/(lowPower ? 12 : 20))) {
       clouds.update(time/1000,reduced,cloudScroll,cloudCoverage,cloudArrival,whiteout);
       clouds.useForeground(cloudArrival>0);
       cloudRenderer.render(clouds.scene,clouds.camera);
       cloudDirty=false; lastCloudTime=time;
     }
+    if (!drawProduct) return;
     renderer.clear();renderer.render(scene,camera);
     if(cloudArrival>0){renderer.clearDepth();renderer.render(clouds.foregroundScene,clouds.camera);}
   };
   let alive = true, frame = 0, visible = true, targetX = 0, targetY = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let productDirty = true;
+  let lastWidth = 0, lastHeight = 0, lastDpr = 0;
   const resize = () => {
     if (lowPower && !visible) return;
-    const width=host.clientWidth, height=host.clientHeight;
-    // Bound fill rate on large/retina displays instead of scaling cost with DPR squared.
-    renderer.setPixelRatio(lowPower ? scenePixelRatio(quality,width,height,devicePixelRatio) : Math.min(devicePixelRatio,2,Math.sqrt(4000000/(width*height))));
-    renderer.setSize(width,height);
-    const cloudScale=Math.min(lowPower ? 1 : 1.25,Math.sqrt((lowPower ? quality.maxPixels : 1800000)/(width*height)));
-    cloudRenderer.setPixelRatio(cloudScale); cloudRenderer.setSize(width,height);
+    const width = host.clientWidth;
+    height = host.clientHeight;
+    heroTop = section.getBoundingClientRect().top + scrollY;
+    const dpr = devicePixelRatio;
+    if (!width || !height || (width === lastWidth && height === lastHeight && dpr === lastDpr)) return;
+    lastWidth = width; lastHeight = height; lastDpr = dpr;
+    // Keep the drawing buffer sized independently of CSS layout.
+    const productScale = scenePixelRatio(quality, width, height, dpr);
+    const cloudScale = Math.min(lowPower ? .72 : 1.25, Math.sqrt((lowPower ? 520_000 : 1_800_000) / (width * height)));
+    renderer.setDrawingBufferSize(width, height, productScale);
+    cloudRenderer.setDrawingBufferSize(width, height, cloudScale);
     cloudDirty=true;
+    productDirty=true;
     camera.aspect=width/height;
     const distance = camera.aspect < 1 ? 12.5 / camera.aspect ** .35 : 11.8;
     camera.position.set(distance*.57,distance*.64,distance*.68);
@@ -150,7 +211,7 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
   const observer = new ResizeObserver(resize); observer.observe(host); resize();
   const syncRendering=()=>{
     cancelAnimationFrame(frame); frame=0;
-    if(alive && visible && !document.hidden && !isCaseStudyOpen()) frame=requestAnimationFrame(animate);
+    if(alive && modelReady && visible && !document.hidden && !isCaseStudyOpen()) frame=requestAnimationFrame(animate);
   };
   const visibility = new IntersectionObserver(([entry]) => {
     const wasVisible = visible;
@@ -158,6 +219,7 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
     if (lowPower && visible !== wasVisible) {
       if (visible) resize();
       else {
+        lastWidth = 0;
         renderer.setSize(1,1,false);
         cloudRenderer.setSize(1,1,false);
       }
@@ -177,13 +239,43 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
   host.parentElement?.addEventListener("pointerleave",leave);
   window.addEventListener("scroll",syncRendering,{passive:true});
   let lastMotion=performance.now(),lastUnits=-1;
+  let storyWasVisible = false;
+  let interactive: boolean | undefined;
+  let hitHidden: boolean | undefined;
+  let firstFrameCheck = 0;
+  let firstFrameSubmitted = false;
+  let firstFrameFence: WebGLSync | null = null;
+  const gl2 = renderer.capabilities.isWebGL2 ? renderer.getContext() as WebGL2RenderingContext : null;
+  const confirmFirstFrame = () => {
+    if (!alive || !visible || document.hidden || !firstFrameSubmitted) return;
+    if (firstFrameFence && gl2) {
+      const status = gl2.clientWaitSync(firstFrameFence, 0, 0);
+      if (status === gl2.TIMEOUT_EXPIRED) {
+        firstFrameCheck = requestAnimationFrame(() => { firstFrameCheck = 0; confirmFirstFrame(); });
+        return;
+      }
+      gl2.deleteSync(firstFrameFence);
+      firstFrameFence = null;
+      if (status === gl2.WAIT_FAILED) {
+        dispose();
+        onError(new Error("The first hero frame could not finish rendering"));
+        return;
+      }
+    }
+    renderer.domElement.dataset.modelReady = "true";
+    productDirty = true;
+    onReady();
+  };
   let lastRender=0, sampleStart=performance.now(), sampleFrames=0, sampleCost=0;
+  const setHeroData = (element: HTMLElement, key: string, value: string) => {
+    if (element.dataset[key] !== value) element.dataset[key] = value;
+  };
   const animate = (time:number) => {
     if (!alive) return;
     frame=0;
     if (!visible || document.hidden || isCaseStudyOpen()) return;
     frame=requestAnimationFrame(animate);
-    const dt=Math.min(.05,Math.max(0,(time-lastMotion)/1000));lastMotion=time;
+    const dt=Math.min(.25,Math.max(0,(time-lastMotion)/1000));lastMotion=time;
     const state=motion.update(readUnits(),dt,modelReady,reduced,review);
     for(const event of motion.drain()){
       play(event==="down"?"key_down":event==="contact"?"key_thock":"key_up");
@@ -194,14 +286,13 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
     // Launch: one whoosh, and the key stretches along its path for a moment (the squash spring, reversed).
     if(state.real&&lastLift<=.02&&state.lift>.02){play("key_whoosh");if(!reduced)squash.kick(-2.6);}
     lastLift=state.lift;
-    if(modelReady&&readyAt<0)readyAt=time;
-    let springsMoving=false;
-    if(readyAt>=0&&(reduced||time-readyAt>220)){if(reduced){if(entry.value!==1)cloudDirty=true;entry.snap(1);}else springsMoving=entry.step(1,dt)||springsMoving;}
     const hovered=hoverOn||state.mode==="held";
-    if(reduced)glow.snap(hovered?1:0);else springsMoving=glow.step(hovered?1:0,dt)||springsMoving;
-    const e=entry.value;
+    const springsMoving = reduced ? false : glow.step(hovered ? 1 : 0, dt);
+    if (reduced) glow.snap(hovered ? 1 : 0);
     const storyVisible=state.contentOpacity>.005||(state.units>=HERO.story&&state.units<=HERO.storyEnd);
-    section.dispatchEvent(new CustomEvent("hero-story-frame",{detail:{units:state.units,visible:storyVisible,contentOpacity:state.contentOpacity,reduced}}));
+    if (storyVisible || storyWasVisible) {
+      section.dispatchEvent(new CustomEvent("hero-story-frame",{detail:{units:state.units,visible:storyVisible,contentOpacity:state.contentOpacity,reduced}}));
+    }
     const pressHeight=.10-CAP_TRAVEL*state.cap;
     // The camera chases the key at a fraction of its travel, a beat behind: the key outruns it.
     flightPath.getPoint(state.lift,cameraSpace);
@@ -210,9 +301,9 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
     if(camFollow.distanceToSquared(followGoal)<1e-8)camFollow.copy(followGoal);
     const cameraMoving=!camFollow.equals(followGoal);
     const moving=cameraMoving||springsMoving||state.active||Math.abs(state.units-lastUnits)>.0001||Math.abs(pivot.rotation.x-targetX*(1-state.lift))+Math.abs(pivot.rotation.y-targetY*(1-state.lift))>.001;
-    if(!moving&&!cloudDirty&&!flight.visible&&cloudCoverage<.001&&state.contentOpacity===1&&content?.style.opacity==="1")return;
-    const interval=moving?1000/60:1000/30;
-    if(time-lastRender < interval-1 || (reduced&&!moving&&!cloudDirty)) return;
+    if(!moving&&!productDirty&&!cloudDirty&&!flight.visible&&cloudCoverage<.001&&state.contentOpacity===1&&content?.style.opacity==="1")return;
+    const interval=1000/quality.fps;
+    if(time-lastRender < interval-1 || (reduced&&!moving&&!cloudDirty&&!productDirty)) return;
     lastRender=time-(time-lastRender)%interval;
     const start=performance.now();
     lastUnits=state.units;
@@ -232,32 +323,68 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
     const turn=reduced?state.drop*.16:state.fallTime;
     tumble.setFromEuler(tumbleEuler.set(1.25*turn,-.46*turn,.10*turn));
     flight.quaternion.multiply(tumble);
-    if(e<1)flight.quaternion.multiply(arrivalSpin.setFromAxisAngle(UP,(1-Math.max(0,e))*-.9));
     // The object remains opaque all the way beyond the lower viewport edge.
     flight.visible=state.drop<1;
     press.position.y=pressHeight;
 
-    // Pop inside the arrival: the overshoot of the same spring is the bounce (k = 3 for 3D).
-    const arrive=e>1?1+(e-1)*3:Math.max(0,e);
     if(reduced)squash.snap(0);else squash.step(0,dt);
-    const sq=squash.value,base=.64*Math.max(.001,arrive);
+    const sq=squash.value,base=.64;
     pivot.scale.set(base*(1+.035*sq),base*(1-.07*sq),base*(1+.035*sq));
     // The bow is an offset on top of the pointer tilt: last frame's is removed before this one's is added.
     const bow=.05*sq;pivot.rotation.x+=bow-lastBow;lastBow=bow;
-    pivot.position.y=-.65-(1-Math.min(1,e))*.9;
     if(edgeMaterial){const flash=state.impact>=0?(1-state.impact)**2:0;edgeMaterial.emissiveIntensity=2.2+1.5*Math.max(0,glow.value)+3*flash;}
     impact.update(state.impact,reduced);
     const capText=Math.max(0,state.cap).toFixed(3);if(capText!==lastCap){lastCap=capText;section.style.setProperty("--cap",capText);}
-    if(content){content.style.opacity='1';content.style.visibility=storyVisible?'visible':'hidden';content.style.transform='none';content.setAttribute("aria-hidden",String(!storyVisible));}
-    if(hit){hit.disabled=!state.interactive;hit.style.pointerEvents=state.interactive?"auto":"none";hit.setAttribute("aria-hidden",String(state.units>.25));}
+    if (storyWasVisible !== storyVisible) {
+      if (content) {
+        content.style.opacity = "1";
+        content.style.visibility = storyVisible ? "visible" : "hidden";
+        content.setAttribute("aria-hidden", String(!storyVisible));
+      }
+      storyWasVisible = storyVisible;
+    }
+    const hideHit = state.units > .25;
+    if (hit && (interactive !== state.interactive || hitHidden !== hideHit)) {
+      interactive = state.interactive;
+      hitHidden = hideHit;
+      hit.disabled = !interactive;
+      hit.style.pointerEvents = interactive ? "auto" : "none";
+      hit.setAttribute("aria-hidden", String(hideHit));
+    }
     if(Math.abs(cloudScroll-state.lift*.18)+Math.abs(cloudCoverage-state.cloudCoverage)+Math.abs(cloudArrival-state.cloudArrival)+Math.abs(whiteout-state.whiteout)>.0001){
       cloudScroll=state.lift*.18;cloudCoverage=state.cloudCoverage;cloudArrival=state.cloudArrival;whiteout=state.whiteout;cloudDirty=true;
     }
-    section.dataset.heroStage=state.stage;section.dataset.heroTimeline=state.units.toFixed(3);section.dataset.capState=state.mode;
-    renderer.domElement.dataset.pressProgress=state.cap.toFixed(3);
-    renderer.domElement.dataset.flightLift=state.lift.toFixed(3);renderer.domElement.dataset.flightDrop=state.drop.toFixed(3);
-    cloudRenderer.domElement.dataset.cloudCoverage=cloudCoverage.toFixed(3);
-    renderHero(time);
+    setHeroData(section, "heroStage", state.stage);
+    setHeroData(section, "heroTimeline", state.units.toFixed(3));
+    setHeroData(section, "capState", state.mode);
+    setHeroData(renderer.domElement, "pressProgress", state.cap.toFixed(3));
+    setHeroData(renderer.domElement, "flightLift", state.lift.toFixed(3));
+    setHeroData(renderer.domElement, "flightDrop", state.drop.toFixed(3));
+    setHeroData(cloudRenderer.domElement, "cloudCoverage", cloudCoverage.toFixed(3));
+    const drawProduct = productDirty || moving || Math.abs(sq) > .001 || cloudArrival > 0 || state.impact >= 0;
+    try {
+      renderHero(time, drawProduct);
+      if (drawProduct && !firstFrameSubmitted) {
+        if (firstFrameFence) gl2?.deleteSync(firstFrameFence);
+        firstFrameSubmitted = true;
+        // The GLB and shaders can be ready while the first full draw is still queued on the GPU.
+        firstFrameFence = gl2?.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
+        gl2?.flush();
+      }
+      productDirty = false;
+      if (!renderer.domElement.dataset.modelReady && !firstFrameCheck) {
+        firstFrameCheck = requestAnimationFrame(() => {
+          firstFrameCheck = requestAnimationFrame(() => {
+            firstFrameCheck = 0;
+            confirmFirstFrame();
+          });
+        });
+      }
+    } catch (error) {
+      dispose();
+      onError(error);
+      return;
+    }
     sampleFrames++; sampleCost+=performance.now()-start;
     if(time-sampleStart>=2000){
       renderer.domElement.dataset.renderFps=(sampleFrames*1000/(time-sampleStart)).toFixed(1);
@@ -266,10 +393,32 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
       sampleStart=time;sampleFrames=sampleCost=0;
     }
   };
+  const dispose = () => {
+    if (!alive) return;
+    signal.removeEventListener("abort", dispose);
+    cancelAnimationFrame(firstFrameCheck);
+    if (firstFrameFence) gl2?.deleteSync(firstFrameFence);
+    if (hit) { hit.disabled = false; hit.style.removeProperty("pointer-events"); hit.removeAttribute("aria-hidden"); }
+    if (content) { content.style.removeProperty("opacity"); content.style.removeProperty("visibility"); content.setAttribute("aria-hidden", "true"); }
+    alive=false;impact.dispose();section.removeEventListener("hero-start-activate",activate);
+    hit?.removeEventListener("pointerenter",onEnter);hit?.removeEventListener("pointerleave",onLeave);
+    hit?.removeEventListener("pointerdown",onDown);hit?.removeEventListener("pointercancel",onCancel);hit?.removeEventListener("keydown",onKeyDown);hit?.removeEventListener("blur",onCancel);
+    window.removeEventListener("keydown",onPageKeyDown);window.removeEventListener("keyup",onPageKeyUp);window.removeEventListener("blur",onBlur);window.removeEventListener("scroll",syncRendering);cancelAnimationFrame(frame); observer.disconnect(); visibility.disconnect();
+    document.removeEventListener("visibilitychange",syncRendering);
+    window.removeEventListener(CASE_VISIBILITY_EVENT,syncRendering);
+    host.parentElement?.removeEventListener("pointermove",move); host.parentElement?.removeEventListener("pointerleave",leave);
+    const textures=new Set<THREE.Texture>();
+    scene.traverse(object => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); for (const mat of Array.isArray(object.material)?object.material:[object.material]) { for(const value of Object.values(mat)) if(value instanceof THREE.Texture) textures.add(value); mat.dispose(); } } });
+    textures.forEach(texture=>texture.dispose());
+    // Both canvases are ours and leave the page: drop their contexts now, not at garbage collection.
+    clouds.dispose(); environment.dispose(); cloudRenderer.dispose(); renderer.dispose();
+    cloudRenderer.forceContextLoss(); renderer.forceContextLoss(); cloudRenderer.domElement.remove(); renderer.domElement.remove();
+  };
+  signal.addEventListener("abort", dispose, {once:true});
   syncRendering();
   try {
-    const gltf=await new GLTFLoader().loadAsync("/holographic-start/holographic-start.glb?v=continuous-glass-4",event=>{if(event.total)reportLoad("key",event.loaded/event.total*.95);});
-    reportLoad("key",1);
+    const gltf = await new GLTFLoader().parseAsync(model.value, "/holographic-start/");
+    if (signal.aborted) { disposeSceneResources(gltf.scene); signal.throwIfAborted(); }
     gltf.scene.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return;
       object.castShadow=true; object.receiveShadow=true;
@@ -373,26 +522,21 @@ export async function mountStartScene(host: HTMLDivElement, onReady: () => void)
     // The press ripples out over the still surface the key stands on (its foundation, in the world).
     impact.bind(scene,2.325*.64,0);
     press.position.y=initialPress;
-    renderHero();
-    modelReady=true;renderer.domElement.dataset.modelReady="true"; onReady();
-    // The first frame with the key in it is on screen: the loader may leave.
-    requestAnimationFrame(()=>requestAnimationFrame(()=>reportLoad("frame",1)));
-  } catch (error) { console.error("Holographic hero:",error); }
-  return () => {
-    alive=false;impact.dispose();section.removeEventListener("hero-start-activate",activate);
-    hit?.removeEventListener("pointerenter",onEnter);hit?.removeEventListener("pointerleave",onLeave);
-    hit?.removeEventListener("pointerdown",onDown);hit?.removeEventListener("pointercancel",onCancel);hit?.removeEventListener("keydown",onKeyDown);hit?.removeEventListener("blur",onCancel);
-    window.removeEventListener("keydown",onPageKeyDown);window.removeEventListener("keyup",onPageKeyUp);window.removeEventListener("blur",onBlur);window.removeEventListener("scroll",syncRendering);cancelAnimationFrame(frame); observer.disconnect(); visibility.disconnect();
-    document.removeEventListener("visibilitychange",syncRendering);
-    window.removeEventListener(CASE_VISIBILITY_EVENT,syncRendering);
-    host.parentElement?.removeEventListener("pointermove",move); host.parentElement?.removeEventListener("pointerleave",leave);
-    const textures=new Set<THREE.Texture>();
-    scene.traverse(object => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); for (const mat of Array.isArray(object.material)?object.material:[object.material]) { for(const value of Object.values(mat)) if(value instanceof THREE.Texture) textures.add(value); mat.dispose(); } } });
-    textures.forEach(texture=>texture.dispose());
-    // Both canvases are ours and leave the page: drop their contexts now, not at garbage collection.
-    clouds.dispose(); environment.dispose(); pmrem.dispose(); cloudRenderer.dispose(); renderer.dispose();
-    cloudRenderer.forceContextLoss(); renderer.forceContextLoss(); cloudRenderer.domElement.remove(); renderer.domElement.remove();
-  };
+    await yieldToMain(signal);
+    // Three polls material programs until compilation settles. Keep them alive during route changes.
+    signal.removeEventListener("abort", dispose);
+    await cloudRenderer.compileAsync(clouds.scene, clouds.camera);
+    await yieldToMain(signal);
+    await prepareGlassPass(THREE, renderer, scene, camera, signal);
+    await renderer.compileAsync(scene, camera);
+    await preparePrograms(cloudRenderer, signal);
+    await preparePrograms(renderer, signal);
+    signal.throwIfAborted();
+    signal.addEventListener("abort", dispose, {once:true});
+    modelReady = true;
+    cloudDirty = true;
+    syncRendering();
+  } catch (error) { dispose(); throw error; }
 }
 
 

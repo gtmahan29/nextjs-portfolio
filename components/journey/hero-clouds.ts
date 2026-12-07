@@ -72,7 +72,7 @@ export async function createHeroClouds() {
     uniforms,
     transparent:true,depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader:`varying vec2 vUv;uniform float uScroll;uniform float uCoverage;uniform float uWhiteout;void main(){float mist=(1.-smoothstep(.055+uScroll*.05,.39+uScroll*.08,vUv.y))*uCoverage;gl_FragColor=vec4(1.,1.,1.,mix(mist,1.,uWhiteout));}`,
+    fragmentShader:`varying vec2 vUv;uniform float uScroll;uniform float uCoverage;uniform float uWhiteout;void main(){float mist=(1.-smoothstep(.055+uScroll*.05,.39+uScroll*.08,vUv.y))*uCoverage;vec3 col=mix(vec3(1.),vec3(.956,.969,.984),uWhiteout);gl_FragColor=vec4(col,mix(mist,1.,uWhiteout));}`,
   });
   const mist=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mistMaterial);
   mist.frustumCulled=false;mist.renderOrder=2;scene.add(mist);

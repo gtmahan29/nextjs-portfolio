@@ -27,6 +27,7 @@ const raf = (fn: (t: number) => void) =>
 const loop = (now: number) => {
   if (!running || !art) return;
   art.frame(last ? (now - last) / 1000 : 0);
+  if (!last) scope.postMessage({ type: "paint" });
   last = now;
   raf(loop);
 };

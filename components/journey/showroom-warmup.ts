@@ -37,11 +37,11 @@ export async function warmShowroom(renderer:THREE.WebGLRenderer,scene:THREE.Obje
   }
   // Shadow passes render into a linear target without display tone mapping.
   const target=new THREE.WebGLRenderTarget(1,1);scope.defer(()=>target.dispose());
-    await compileSceneInBatches(renderer,shadows,camera,lighting,signal,target);
+    await compileSceneInBatches(renderer,shadows,camera,lighting,signal,scope,target);
     // Reflections render every surface again into a linear target. Those
     // programs differ from the display/tone-mapped variants even with identical lights.
     let hasReflection=false;lighting.traverse(object=>{if((object as THREE.Object3D & {isReflector?:boolean}).isReflector&&object.visible)hasReflection=true;});
     if(hasReflection)
-      await compileSceneInBatches(renderer,scene,camera,lighting,signal,target);
-  signal.throwIfAborted();await compileSceneInBatches(renderer,scene,camera,lighting,signal);signal.throwIfAborted();
+      await compileSceneInBatches(renderer,scene,camera,lighting,signal,scope,target);
+  signal.throwIfAborted();await compileSceneInBatches(renderer,scene,camera,lighting,signal,scope);signal.throwIfAborted();
 }

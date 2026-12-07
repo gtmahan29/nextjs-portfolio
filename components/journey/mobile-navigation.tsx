@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { SPRING_PEAK } from "./motion-curve";
@@ -98,14 +99,14 @@ export default function MobileNavigation({ links }: { links: readonly { href: st
         className="jny-menu-panel" data-open={open ? "" : undefined} ref={panel}>
         <div className="jny-menu-items" ref={items} data-lenis-prevent>
           {links.map(({ href, label }, index) => (
-            <a className="jny-menu-link" href={href} key={href} tabIndex={open ? undefined : -1} onClick={() => {
+            <Link prefetch={false} className="jny-menu-link" href={href} key={href} tabIndex={open ? undefined : -1} onClick={() => {
               toggle.current?.focus({ preventScroll: true });
               setOpen(false);
             }}>
               <Rise beat={0} start={160 + index * 80}>
                 <span className="jny-menu-link-content">{label}<IconArrowUpRight size={19} stroke={1.6} aria-hidden="true" /></span>
               </Rise>
-            </a>
+            </Link>
           ))}
         </div>
       </nav>

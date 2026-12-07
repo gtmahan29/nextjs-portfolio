@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import {yieldToMain} from './scene-loading';
+import {yieldToMain, type SceneScope} from './scene-loading';
 
 /** compileAsync submits programs synchronously before waiting for the driver.
  * Bound each submission batch so scroll/input can run between submissions. */
 export async function compileSceneInBatches(renderer:THREE.WebGLRenderer,root:THREE.Object3D,
-  camera:THREE.Camera,lighting:THREE.Scene,signal:AbortSignal,compileTarget:THREE.WebGLRenderTarget|null=null){
+  camera:THREE.Camera,lighting:THREE.Scene,signal:AbortSignal,scope:SceneScope,compileTarget:THREE.WebGLRenderTarget|null=null){
   const groups=new Map<string,{objects:THREE.Object3D[];material:THREE.Material}>();
   const seen=new Set<string>();
   root.traverse(o=>{
@@ -40,11 +40,15 @@ export async function compileSceneInBatches(renderer:THREE.WebGLRenderer,root:TH
         for(const object of objects.slice(start,start+8))batch.add(object.clone(false));
         // A live journey keeps drawing while later stations prepare. Never leave
         // its renderer bound to a warmup target across an asynchronous yield.
-        const previous=renderer.getRenderTarget();let pending:Promise<unknown>;
-        try{renderer.setRenderTarget(compileTarget);pending=renderer.compileAsync(batch,camera,lighting);}
-        finally{renderer.setRenderTarget(previous);}
-        await pending;
-        signal.throwIfAborted();
+        await scope.compile(() => {
+          const previous = renderer.getRenderTarget();
+          try {
+            renderer.setRenderTarget(compileTarget);
+            return renderer.compileAsync(batch, camera, lighting);
+          } finally {
+            renderer.setRenderTarget(previous);
+          }
+        });
       }
     }
   }finally{renderer.setRenderTarget(previousTarget);target.dispose();geometry.dispose();primerMaterial.dispose();}

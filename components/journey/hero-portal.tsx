@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { playScroll } from "@/components/smooth-scroll";
 import localFont from "next/font/local";
@@ -7,7 +8,7 @@ import { createStagedMotion } from "./staged-motion";
 import { addJob, wake } from "./spring-ticker";
 import { createSpring } from "./motion-curve";
 import { FOLDER_CARDS } from "./glass-folder-data";
-import { reportLoad } from "./page-loader";
+
 const heroDisplay=localFont({src:"../../public/fonts/Yorkmade.woff2",weight:"700",display:"swap"});
 
 /*
@@ -16,10 +17,10 @@ Trigger: page load (beat 0), then scroll past 12% of a screen (beat 1: everythin
 
 | Beat | Element             | Pattern | Goal                 | Delay (s)              | Exit      | Sound |
 |------|---------------------|---------|----------------------|------------------------|-----------|-------|
-| 0    | sky (scene)         | –       | inset wipe opens     | on 3D ready            | –         | –     |
+| 0    | sky (scene)         | –       | live frame          | on 3D ready            | –         | –     |
 | 0    | "MAKE IT" words     | P1      | rise                 | .00, +.07/word         | until 0   | –     |
 | 0    | R·E·A·L letters     | P3      | pop out of mask      | .16, +.07/letter       | until 0   | –     |
-| 0    | Start key (3D)      | P12     | scale pop k=3 + spin | .22 after ready        | flight    | –     |
+| 0    | Start key (3D)      | P12     | full-size frame      | on 3D ready        | flight    | –     |
 | 0    | lede                | P2      | rise                 | .52                    | until 0   | –     |
 | 0    | CTA, link           | P3      | pop                  | .64, .72               | until 0   | –     |
 | 0    | hint                | P3      | pop                  | .90                    | until 0   | –     |
@@ -49,7 +50,7 @@ export default function HeroPortal() {
   const host = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
-  const readyRef = useRef(false);
+  const [unavailable, setUnavailable] = useState(false);
 
   // Title, copy and controls enter on the shared spring and leave upward once the journey begins.
   useEffect(() => {
@@ -60,7 +61,7 @@ export default function HeroPortal() {
     const copyNodes = Array.from(root.querySelectorAll<HTMLElement>(".hero-start-copy [data-beat], .hp-corner[data-beat]"));
     const title = createStagedMotion(titleNodes, { lag: .22 });
     const copy = createStagedMotion(copyNodes, { lag: .16 });
-    const mountedAt = performance.now();
+
     let gone = false;
     // Everything enters as the page loader lifts away (or at once if there is none).
     let revealed = document.documentElement.dataset.loading !== "true";
@@ -68,12 +69,11 @@ export default function HeroPortal() {
     addEventListener("journey-loader-leave", onLeave);
     const job = (dt: number) => {
       gone = scrollY > innerHeight * .12;
-      // The white title waits for the sky behind it; if WebGL never arrives it still comes in.
-      const titleStage = gone ? 1 : revealed && (readyRef.current || performance.now() - mountedAt > 4000) ? 0 : -1;
+      const titleStage = gone ? 1 : revealed ? 0 : -1;
       const a = title.update(titleStage, dt, reduced);
       const b = copy.update(gone ? 1 : revealed ? 0 : -1, dt, reduced);
       root.dataset.copyGone = String(gone);
-      return a || b || titleStage < 0 || !revealed;
+      return a || b;
     };
     const dispose = addJob(job);
     const onScroll = () => { if ((scrollY > innerHeight * .12) !== gone) wake(); };
@@ -114,32 +114,61 @@ export default function HeroPortal() {
   useEffect(() => {
     const el = host.current, hero = section.current;
     if (!el || !hero) return;
-    let disposed = false, run = 0;
-    let release: (() => void) | undefined;
-    const mount = () => {
-      if (disposed || release) return;
-      const id = ++run;
-      import("./holographic-start-scene").then(async ({ mountStartScene }) => {
-        if (disposed || id !== run) return;
-        const done = await mountStartScene(el, () => { if (disposed || id !== run) return; readyRef.current = true; setReady(true); wake(); });
-        if (disposed || id !== run) done(); else release = done;
-      }).catch(() => { (["sky", "key", "frame"] as const).forEach(task => reportLoad(task, 1)); });
+    let controller: AbortController | undefined;
+    const usePreview = async (signal: AbortSignal) => {
+      // A failed context or asset can still show the complete authored preview.
+      await el.querySelector("img")?.decode().catch(() => {});
+      if (signal.aborted) return;
+      setReady(false);
+      setUnavailable(true);
     };
-    const unmount = () => { run++; release?.(); release = undefined; };
+    const mount = () => {
+      if (controller) return;
+      controller = new AbortController();
+      const {signal} = controller;
+      el.dataset.loadStage = "sky";
+      const failed = (error: unknown) => {
+        if (signal.aborted) return;
+        console.warn("Start scene unavailable", error);
+        void usePreview(signal);
+      };
+      import("./holographic-start-scene").then(({mountStartScene}) => {
+        signal.throwIfAborted();
+        return mountStartScene(el, signal, () => {
+          setReady(true);
+          setUnavailable(false);
+          wake();
+        }, failed);
+      }).catch(failed);
+    };
+    const unmount = () => { controller?.abort(); controller = undefined; };
+    const onContextLost = (event: Event) => {
+      if (!(event.target instanceof HTMLCanvasElement) || event.target.parentElement !== el || !controller) return;
+      setReady(false);
+      const run = controller;
+      void usePreview(run.signal).finally(() => {
+        if (controller === run) run.abort();
+      });
+    };
+    el.addEventListener("webglcontextlost", onContextLost, true);
     // Phones: the hero holds two WebGL contexts, a model and cloud textures. Once the visitor
     // is far down the page it gives them back, so the scenes below have room, and rebuilds
     // while the visitor scrolls back up.
     const constrained = matchMedia("(any-pointer: coarse) and (max-width: 860px)").matches;
     // Builds within a screen and a half, releases beyond three: no rebuilds at the edge.
     const near = constrained ? new IntersectionObserver(([entry]) => { if (entry.isIntersecting) mount(); }, { rootMargin: `${innerHeight * 1.5}px 0px` }) : undefined;
-    const keeper = constrained ? new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) unmount(); }, { rootMargin: `${innerHeight * 3}px 0px` }) : undefined;
+    const keeper = constrained ? new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) { unmount(); setReady(false); } }, { rootMargin: `${innerHeight * 3}px 0px` }) : undefined;
     if (near && keeper) { near.observe(hero); keeper.observe(hero); } else mount();
-    return () => { disposed = true; near?.disconnect(); keeper?.disconnect(); unmount(); };
+    return () => { el.removeEventListener("webglcontextlost", onContextLost, true); near?.disconnect(); keeper?.disconnect(); unmount(); };
   }, []);
 
-  return <><section ref={section} className="hero-portal hero-start" aria-label="Start your journey">
+  return <><section ref={section} data-unavailable={unavailable || undefined} data-hero-state={ready ? "ready" : unavailable ? "preview" : "loading"} className="hero-portal hero-start" aria-label="Start your journey">
     <div className="hero-start-viewport">
     <div ref={host} className={`hero-start-scene ${ready ? "is-ready" : ""}`}>
+      <picture className="hero-start-poster" aria-hidden="true">
+        <source media="(orientation: portrait)" srcSet="/holographic-start/start-portrait.webp" />
+        <img src="/holographic-start/start-landscape.webp" alt="" fetchPriority="high" />
+      </picture>
       <div className="hero-start-next" aria-hidden="true">
         <IsometricStory />
       </div>
@@ -151,6 +180,7 @@ export default function HeroPortal() {
     <button className="hero-start-hit" aria-label="Press start to begin the journey" data-sfx="none" onClick={() => {
       const hero = host.current?.closest(".hero-start");
       if (!hero || !host.current || hero.hasAttribute("data-playing")) return;
+      if (!ready) { document.getElementById("journey")?.scrollIntoView(); return; }
       hero.dispatchEvent(new Event("hero-start-activate"));
       // The press plays the flight on its own and lands on the story; then the page is yours.
       const top = hero.getBoundingClientRect().top + window.scrollY, screen = host.current.clientHeight;
@@ -171,9 +201,9 @@ export default function HeroPortal() {
             <svg viewBox="0 0 16 16"><path d="M4 12L12 4M5.5 4H12v6.5" /></svg>
           </span>
         </a>
-        <a className="hero-start-link hp-pop" href="#project-archive" data-press="" data-magnetic=".16" data-beat="0" data-until="0" data-delay="720">
+        <Link prefetch={false} className="hero-start-link hp-pop" href="/studio#project-archive" data-press="" data-magnetic=".16" data-beat="0" data-until="0" data-delay="720">
           See the work<sup aria-hidden="true">{String(FOLDER_CARDS.length).padStart(2, "0")}</sup>
-        </a>
+        </Link>
       </div>
     </div>
     <p className="hp-corner hp-hint hp-pop" data-beat="0" data-until="0" data-delay="900">
@@ -181,8 +211,5 @@ export default function HeroPortal() {
       <span className="hp-touch">Tap Start or scroll to begin</span>
     </p>
     </div>
-  </section>
-  <div className="hero-cloud-bridge" aria-hidden="true">
-    <div className="hero-cloud-bridge-bank" />
-  </div></>;
+  </section></>;
 }

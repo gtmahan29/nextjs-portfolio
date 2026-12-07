@@ -1,0 +1,548 @@
+/* =====================================================================
+   Studio Story — 2D /about-Inspired System Panels -> Scroll-Discovered Doors
+   Beat 0: Seamless unbroken #0a0f1d continuation of StudioHall; 3 crisp
+           flat 2D product-UI panels (Selected builds, Release pipeline,
+           Production status) connected by live SVG Bezier wires & beads.
+   Beat 1: Wires retract and all 3 2D panels gather cleanly into the
+           radiant Porcelain Keystone Seal (05) — zero 3D clipping.
+   Beat 2: Keystone latches & shoots a full-height daylight seam, cracking
+           the dark room 2.4% apart ("From showroom | to real work.")
+   Beat 3: Overlaps GlassFolder (margin-bottom: -150svh) so when the doors
+           glide wide open (-118%/+118%), they physically uncover the LIVE
+           3D "Selected work." scene directly behind them — zero button!
+   One shared curve (--ease-spring). Nothing fades.
+   ===================================================================== */
+
+.sst {
+  --sst-ink: #132034;
+  --sst-dark-bg: #0a0f1d;
+  --sst-dark-glow: #18214a;
+  --sst-dark-ink: #f4f7fb;
+  --sst-dark-muted: #b0bed6;
+  --sst-dark-dim: #8a9bbe;
+  --sst-accent: #2433e6;
+  --sst-edge: clamp(22px, 5.5vw, 108px);
+  --sst-spring: var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+  position: relative;
+  color: var(--sst-dark-ink);
+}
+
+.sst .jm-m { padding-bottom: 0.22em; margin-bottom: -0.22em; }
+.sst:not([data-choreography]) .jm-in { transform: none; }
+
+/* ---------- Typography ---------- */
+.jny-root .sst-dark-h {
+  margin: 0;
+  font-size: clamp(42px, min(5.6vw, 8.2svh), 96px);
+  line-height: 0.94;
+  color: var(--sst-dark-ink);
+}
+.sst-dark-dim { color: var(--sst-dark-dim); }
+.jny-root .sst-dark-note {
+  margin: clamp(12px, 1.8svh, 20px) auto 0;
+  max-width: 42ch;
+  color: var(--sst-dark-muted);
+  font-size: clamp(15px, 1.05vw, 17.5px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ---------- Reduced-Motion / Static Flow ---------- */
+.sst:not([data-choreography]) .sst-stage {
+  padding: clamp(64px, 9svh, 108px) var(--sst-edge);
+  background: linear-gradient(180deg, #0a0f1d 0%, #f1f5f9 100%);
+  text-align: center;
+}
+.sst:not([data-choreography]) .sst-crack-back,
+.sst:not([data-choreography]) .sst-door-layer,
+.sst:not([data-choreography]) .sst-fig { display: none; }
+.sst:not([data-choreography]) .sst-dark-copy {
+  display: grid;
+  gap: 28px;
+}
+
+/* =====================================================================
+   Live Pinned Overlap Choreography (data-choreography="true")
+   ===================================================================== */
+.sst[data-choreography] {
+  z-index: 8;
+  height: 320svh;
+  margin-bottom: -150svh;
+  pointer-events: none;
+}
+.sst[data-choreography] .sst-stage {
+  --crack: 0;
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 580px;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* Narrow porcelain glow behind Beat 2 crack before GlassFolder reaches top:0 */
+.sst-crack-back {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 10vw;
+  margin-left: -5vw;
+  background: #f1f5f9;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+/* Full-Height Midnight Doors */
+.sst[data-choreography] .sst-door-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+.sst-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.3%;
+  display: flex;
+  align-items: center;
+  background: var(--sst-dark-bg);
+  color: var(--sst-dark-ink);
+  will-change: transform;
+}
+.sst-door-l {
+  left: 0;
+  justify-content: flex-end;
+  padding-right: clamp(20px, 3vw, 48px);
+  background:
+    radial-gradient(120% 55% at 100% 58%, var(--sst-dark-glow) 0%, rgba(24, 33, 74, 0) 70%),
+    var(--sst-dark-bg);
+  box-shadow:
+    inset -1px 0 0 rgba(196, 212, 255, calc(var(--crack, 0) * 0.36)),
+    22px 0 48px -12px rgba(10, 15, 29, calc(var(--crack, 0) * 0.55));
+}
+.sst-door-r {
+  right: 0;
+  justify-content: flex-start;
+  padding-left: clamp(20px, 3vw, 48px);
+  background:
+    radial-gradient(120% 55% at 0% 58%, var(--sst-dark-glow) 0%, rgba(24, 33, 74, 0) 70%),
+    var(--sst-dark-bg);
+  box-shadow:
+    inset 1px 0 0 rgba(196, 212, 255, calc(var(--crack, 0) * 0.36)),
+    -22px 0 48px -12px rgba(10, 15, 29, calc(var(--crack, 0) * 0.55));
+}
+.jny-root .sst-seam-word {
+  margin: 0;
+  font-family: var(--font-display), var(--font-page), sans-serif;
+  font-weight: 700;
+  font-size: clamp(42px, min(6.2vw, 9.5svh), 112px);
+  line-height: 0.92;
+  color: var(--sst-dark-ink);
+}
+.sst-seam-l { text-align: right; }
+.sst-seam-r { text-align: left; }
+
+.sst[data-choreography] .sst-seam {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(
+    180deg,
+    rgba(241, 245, 249, 0) 0%,
+    #f1f5f9 18%,
+    #ffffff 50%,
+    #f1f5f9 82%,
+    rgba(241, 245, 249, 0) 100%
+  );
+  box-shadow: 0 0 32px 4px rgba(175, 196, 255, 0.65);
+  transform-origin: 50% 59%;
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+/* Seamless Dark-Room Prelude (Beats 0 & 1) */
+.sst[data-choreography] .sst-dark-prelude {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(22px, 3.6svh, 40px);
+  padding: clamp(86px, 11svh, 128px) var(--sst-edge) clamp(24px, 4svh, 44px);
+}
+.sst[data-choreography] .sst-dark-copy {
+  width: min(92vw, 840px);
+  display: grid;
+  text-align: center;
+  flex: none;
+}
+.sst[data-choreography] .sst-dark-copy > .sst-block { grid-area: 1 / 1; }
+
+/* =====================================================================
+   2D /about-Inspired Product System Figure (.sst-fig)
+   ===================================================================== */
+.sst-fig {
+  --km: 0;
+  position: relative;
+  width: min(640px, 90vw, calc(45svh * 1.72));
+  aspect-ratio: 1.72;
+  container-type: inline-size;
+  flex: none;
+}
+
+.sst-wires {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.sst-wire {
+  fill: none;
+  stroke: rgba(159, 176, 255, 0.42);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.sst-port {
+  fill: #0f172b;
+  stroke: #8ea2db;
+  stroke-width: 1.5;
+}
+.sst-bead {
+  fill: #6d83ff;
+  stroke: #f4f7fb;
+  stroke-width: 1.8;
+}
+
+/* Crisp 2D Product-UI Panels (elevated midnight-slate with /about micro-UI anatomy) */
+.sst-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: hidden;
+  visibility: hidden;
+  border-radius: max(14px, 2.4cqw);
+  background: linear-gradient(165deg, #141e38 0%, #0f172b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(159, 176, 255, 0.18),
+    0 24px 48px -22px rgba(0, 0, 0, 0.78);
+  transform-origin: 50% 50%;
+  will-change: transform, width, height;
+}
+.sst-panel[data-slot="1"] { z-index: 3; }
+
+.sst-p-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2.3cqw 2.5cqw;
+  font-size: max(9.5px, 1.95cqw);
+  line-height: 1.4;
+  color: #edf2fc;
+}
+
+.sst-p-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 2em;
+  font-size: 1.04em;
+  margin-bottom: 0.45em;
+}
+.sst-p-head b { font-weight: 650; letter-spacing: -0.015em; color: #f4f7fb; }
+.sst-p-head svg { flex: none; width: 1.15em; height: 1.15em; color: #8ea2db; }
+.sst-p-meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 0.85em;
+  color: #8d9dc0;
+  white-space: nowrap;
+}
+.sst-mono {
+  font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.sst-live-dot {
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  background: #1fae6f;
+  box-shadow: 0 0 0 0.28em rgba(31, 174, 111, 0.24);
+}
+
+/* Panel 0: Live Selected Builds List (inspired by /about sf-layer) */
+.sst-builds {
+  display: grid;
+  gap: 0.48em;
+  margin-top: 0.2em;
+}
+.sst-build-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.72em;
+  padding: 0.62em 0.85em;
+  border-radius: 0.95em;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(159, 176, 255, 0.07);
+  transition: background-color 0.7s var(--sst-spring), translate 0.7s var(--sst-spring), box-shadow 0.7s var(--sst-spring);
+}
+.sst-build-row i {
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 50%;
+  background: var(--t);
+  transition: scale 0.7s var(--sst-spring);
+}
+.sst-build-row b {
+  font-weight: 600;
+  color: #eef3fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sst-build-row span {
+  font-size: 0.86em;
+  color: #8c9cc0;
+  white-space: nowrap;
+}
+.sst-fig[data-hot="0"] .sst-build-row[data-row="0"],
+.sst-fig[data-hot="1"] .sst-build-row[data-row="1"],
+.sst-fig[data-hot="2"] .sst-build-row[data-row="2"],
+.sst-fig[data-hot="3"] .sst-build-row[data-row="3"],
+.sst-fig[data-hot="4"] .sst-build-row[data-row="4"] {
+  background: color-mix(in srgb, var(--t) 16%, #141e38);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 42%, transparent);
+  translate: 0.45em 0;
+}
+.sst-fig[data-hot="0"] .sst-build-row[data-row="0"] i,
+.sst-fig[data-hot="1"] .sst-build-row[data-row="1"] i,
+.sst-fig[data-hot="2"] .sst-build-row[data-row="2"] i,
+.sst-fig[data-hot="3"] .sst-build-row[data-row="3"] i,
+.sst-fig[data-hot="4"] .sst-build-row[data-row="4"] i {
+  scale: 1.45;
+}
+
+/* Panel 1: Live Release Pipeline (inspired by /about sf-ci / sf-steps) */
+.sst-steps {
+  display: grid;
+  gap: 0.25em;
+  margin-top: 0.15em;
+}
+.sst-step {
+  display: grid;
+  grid-template-columns: 1.35em 1fr;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.36em 0.15em;
+  color: #7c8cb2;
+  font-weight: 600;
+  transition: color 0.6s var(--sst-spring);
+}
+.sst-step .sst-spin,
+.sst-step .sst-ok { grid-area: 1 / 1; }
+.sst-spin {
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.8px rgba(159, 176, 255, 0.28);
+}
+.sst-ok {
+  display: grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  background: #1fae6f;
+  color: #fff;
+  scale: 0;
+  transition: scale 0.9s var(--sst-spring);
+}
+.sst-ok svg { width: 0.8em; height: 0.8em; }
+.sst-step[data-on] { color: #f4f7fb; }
+.sst-step[data-on] .sst-ok { scale: 1; }
+.sst-fig[data-step="0"] .sst-step:first-child .sst-spin,
+.sst-step[data-on] + .sst-step:not([data-on]) .sst-spin {
+  box-shadow: inset 0 0 0 1.8px rgba(159, 176, 255, 0.15);
+  border: 1.8px solid transparent;
+  border-top-color: #1fae6f;
+  animation: sstTurn 0.9s var(--sst-spring) infinite;
+}
+@keyframes sstTurn { to { rotate: 1turn; } }
+
+.sst-progress {
+  display: block;
+  height: 0.38em;
+  margin-top: auto;
+  border-radius: 99px;
+  background: rgba(159, 176, 255, 0.14);
+  overflow: hidden;
+}
+.sst-progress em {
+  display: block;
+  height: 100%;
+  width: 12%;
+  border-radius: 99px;
+  background: #1fae6f;
+  transition: width 0.9s var(--sst-spring);
+}
+.sst-fig[data-step="1"] .sst-progress em { width: 38%; }
+.sst-fig[data-step="2"] .sst-progress em { width: 70%; }
+.sst-fig[data-step="3"] .sst-progress em,
+.sst-fig[data-step="4"] .sst-progress em,
+.sst-fig[data-step="5"] .sst-progress em { width: 100%; }
+
+/* Panel 2: Live Production Status (inspired by /about sf-rows / sf-tag) */
+.sst-rows {
+  display: grid;
+  gap: 0.15em;
+  margin-top: 0.15em;
+}
+.sst-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding: 0.55em 0;
+  border-top: 1px solid rgba(159, 176, 255, 0.12);
+}
+.sst-row:first-child { border-top: 0; }
+.sst-row b { font-weight: 600; color: #e8eefb; }
+.sst-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22em 0.65em;
+  border-radius: 99px;
+  font-size: 0.84em;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.sst-hit {
+  background: rgba(31, 174, 111, 0.18);
+  color: #5ee2a5;
+}
+.sst-tag-accent {
+  background: rgba(109, 131, 255, 0.2);
+  color: #b4c3ff;
+  scale: 0;
+  transition: scale 0.9s var(--sst-spring);
+}
+.sst-tag-accent[data-on] { scale: 1; }
+
+/* Concentric Light Halo & Porcelain Keystone Seal (05) centered in 2D */
+.sst-key-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  width: 158px;
+  height: 158px;
+  margin: -79px 0 0 -79px;
+  border-radius: 50%;
+  border: 1px solid rgba(241, 245, 249, 0.28);
+  box-shadow:
+    0 0 0 22px rgba(159, 176, 255, 0.06),
+    0 0 64px 8px rgba(159, 176, 255, 0.26);
+  transform: scale(0);
+  will-change: transform;
+}
+
+.sst-key-body {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  overflow: hidden;
+  visibility: hidden;
+  background: color-mix(in srgb, #f4f7fb calc(var(--km, 0) * 100%), #dce8ff);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.92),
+    0 0 calc(20px + var(--km, 0) * 34px) rgba(196, 212, 255, 0.65),
+    0 22px 44px -16px rgba(0, 0, 0, 0.74);
+  will-change: transform, width, height;
+}
+.sst-key-b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  transform: scale(var(--km, 0));
+}
+.sst-key-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sst-key-glyph {
+  fill: rgba(36, 51, 230, 0.09);
+  stroke: var(--sst-accent);
+  stroke-opacity: 0.48;
+  stroke-width: 0.075;
+}
+.sst-key-b strong {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f4f7fb;
+  font-family: var(--font-display), var(--font-page), sans-serif;
+  font-size: 14.5px;
+  color: var(--sst-ink);
+}
+
+/* ---------- Mobile Polish (<= 759px) ---------- */
+@media (max-width: 759px) {
+  .sst { --sst-edge: 18px; }
+  .sst[data-choreography] .sst-dark-prelude {
+    gap: 18px;
+    padding: 82px var(--sst-edge) 20px;
+  }
+  .jny-root .sst-dark-h { font-size: clamp(32px, 9.6vw, 46px); }
+  .jny-root .sst-dark-note { font-size: 14px; }
+  .sst-fig {
+    width: min(352px, 92vw);
+    aspect-ratio: 0.96;
+  }
+  .sst-p-in {
+    padding: 3cqw 3.2cqw;
+    font-size: max(9.5px, 2.8cqw);
+  }
+  .sst-door-l { padding-right: 12px; }
+  .sst-door-r { padding-left: 12px; }
+  .jny-root .sst-seam-word { font-size: clamp(22px, 6.4vw, 34px); }
+  .sst-key-b { width: 56px; height: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sst .jm-in { transform: none; }
+  .sst-step, .sst-ok, .sst-progress em, .sst-build-row, .sst-build-row i, .sst-tag-accent {
+    transition: none !important;
+    animation: none !important;
+  }
+}

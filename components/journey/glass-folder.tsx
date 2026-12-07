@@ -55,7 +55,7 @@ export default function GlassFolder() {
     select(target);
   }
   const project = FOLDER_CARDS[active];
-  return <section id="project-archive" ref={section} className={`glass-archive ${archiveFont.variable}${unavailable ? " glass-archive-fallback" : ""}`} aria-labelledby="archive-title">
+  return <section id="project-archive" data-selected-project={active} ref={section} className={`glass-archive ${archiveFont.variable}${unavailable ? " glass-archive-fallback" : ""}`} aria-labelledby="archive-title">
     <span id="work" className="glass-archive-anchor" aria-hidden="true" />
     <span className="glass-archive-hold-measure" aria-hidden="true" />
     <div className="glass-archive-stage">
@@ -75,7 +75,7 @@ export default function GlassFolder() {
         ))}
       </div>
       <canvas ref={canvas} aria-hidden="true" />
-      {unavailable && <div className="glass-archive-static"><button onClick={() => open(project.id)} data-sfx="big"><img src={project.image} alt=""/><span>{project.title}<IconArrowUpRight size={17}/></span></button></div>}
+      <div className="glass-archive-static"><button onClick={() => open(project.id)} data-sfx="big"><img src={project.image} alt="" loading="lazy" decoding="async"/><span>{project.title}<IconArrowUpRight size={17}/></span></button></div>
       <div className="glass-archive-controls">
         <div className="glass-archive-project" data-own-stage="">
           <span className="gap-stack gap-cat" aria-hidden="true">{FOLDER_CARDS.map((item, i) => <Rise key={item.id} beat={i} until={i} start={120}>{item.category}</Rise>)}</span>

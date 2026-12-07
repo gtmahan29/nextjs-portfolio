@@ -3,7 +3,7 @@ import {gsap} from "gsap";
 import {ScrollTrigger} from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 import type {SceneContext} from "./use-scene-runtime";
-import {SceneScope} from "./scene-loading";
+import {SceneScope, yieldToMain} from "./scene-loading";
 import {scenePixelRatio} from "./scene-quality";
 import {loadSceneTexture} from "./scene-textures";
 import {createLumenShowroom,LUMEN_CAMERA} from "./lumen-showroom-scene";
@@ -210,8 +210,12 @@ export async function mountScene({canvas,section:hall,signal,quality,onActive,on
   resize();
   // Compile every incoming assembly before scrolling can expose it.
   assemblies.forEach(assembly=>{assembly.visible=true;});
-  screens.forEach(screen=>{const map=(screen.material as THREE.MeshBasicMaterial).map;if(map)renderer.initTexture(map);});
-  await renderer.compileAsync(world.scene,camera);signal.throwIfAborted();
+  for (const screen of screens) {
+    await yieldToMain(signal);
+    const map = (screen.material as THREE.MeshBasicMaterial).map;
+    if (map) renderer.initTexture(map);
+  }
+  await scope.compile(() => renderer.compileAsync(world.scene,camera));signal.throwIfAborted();
   assemblies.forEach((assembly,i)=>{assembly.visible=i===0;});
   // Paint and upload before the source page reaches the first transfer pixel.
   if(!reduced){
@@ -220,7 +224,6 @@ export async function mountScene({canvas,section:hall,signal,quality,onActive,on
    const trigger=ScrollTrigger.create({id:'journey-services',trigger:hall,start:'top top',end:'bottom bottom',invalidateOnRefresh:true,
     onUpdate:self=>{target=self.progress;request();},onRefresh:self=>{measure();target=self.progress;request();}});
    scope.defer(()=>trigger.kill());
-   ScrollTrigger.refresh();
   }
   measure();position=follow(target,0,true);
   prepared=true;visible=true;tick(performance.now());onAudit?.('Three services; prewarmed continuous laptop handoff');

@@ -3,7 +3,7 @@ import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.j
 import {gsap} from "gsap";
 import {ScrollTrigger} from "gsap/ScrollTrigger";
 import type {SceneContext} from "./use-scene-runtime";
-import {SceneScope} from "./scene-loading";
+import {SceneScope, yieldToMain} from "./scene-loading";
 import {scenePixelRatio} from "./scene-quality";
 import {CASE_VISIBILITY_EVENT, isCaseStudyOpen} from "./case-scene-visibility";
 import {FOLDER_CARDS} from "./glass-folder-data";
@@ -508,7 +508,7 @@ export async function mountScene({canvas, section, signal, quality, onActive}: S
     layoutWidth = clientWidth;
     layoutHeight = clientHeight;
     layout();
-    ScrollTrigger.refresh();
+    trigger?.refresh();
   });
   resize.observe(frameHost);
   section.addEventListener("folder-slide", changeSlide);
@@ -539,10 +539,13 @@ export async function mountScene({canvas, section, signal, quality, onActive}: S
     reduced.removeEventListener("change", setupScroll);
   });
 
-  onActive?.(0);
+  select(Number(section.dataset.selectedProject) || 0);
   layout();
-  ownedTextures.forEach(texture => renderer.initTexture(texture));
-  await renderer.compileAsync(scene, camera);
+  for (const texture of ownedTextures) {
+    await yieldToMain(signal);
+    renderer.initTexture(texture);
+  }
+  await scope.compile(() => renderer.compileAsync(scene, camera));
   signal.throwIfAborted();
   setupScroll();
   if (targetStage !== 0) setStage(targetStage, true);

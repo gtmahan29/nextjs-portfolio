@@ -1,0 +1,493 @@
+/* =====================================================================
+   Journey Bridge — Synchronized 3-Panel 2D Architecture -> Cinema Aperture Iris Into Station 01
+   Default homepage experience (--entry-span: 0px on ProcessJourney);
+   Original 3D Golden Cube Intro stays preserved & accessible via /?legacyIntro=1.
+   One shared spring (--ease-spring). Nothing fades.
+   ===================================================================== */
+
+/* Default homepage: skip legacy 220vh cube intro unless /?legacyIntro=1 is active */
+html:not([data-legacy-intro="true"]) .jny-process {
+  --entry-span: 0px;
+}
+html:not([data-legacy-intro="true"]) .jny-entry {
+  display: none;
+}
+
+.jb {
+  --ac: #f0a500;
+  --jb-spring: var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+  position: relative;
+  z-index: 7;
+  color: #132034;
+}
+
+.jb .jm-m { padding-bottom: 0.22em; margin-bottom: -0.22em; }
+.jb:not([data-choreography]) .jm-in,
+.jb:not([data-choreography]) .pop { transform: none; }
+
+/* ---------- Reduced-Motion / Static Flow ---------- */
+.jb:not([data-choreography]) .jb-stage {
+  padding: clamp(72px, 10svh, 112px) clamp(22px, 5vw, 72px);
+  background: linear-gradient(180deg, #f4f7fb 0%, #e5edf6 100%);
+}
+.jb:not([data-choreography]) .jb-iris-svg,
+.jb:not([data-choreography]) .jb-lens,
+.jb:not([data-choreography]) .jb-wires,
+.jb:not([data-choreography]) .jb-copy-block:nth-child(2) { display: none; }
+.jb:not([data-choreography]) .jb-panel {
+  position: static;
+  visibility: visible;
+  transform: none;
+  width: auto !important;
+  height: auto !important;
+}
+.jb:not([data-choreography]) .jb-fig {
+  display: grid;
+  gap: 14px;
+  aspect-ratio: auto;
+}
+.jb:not([data-choreography]) .jb-pin { position: static; }
+
+/* =====================================================================
+   Live Pinned Overlap Choreography (240svh, margin-bottom: -138svh)
+   #journey locks flush at top:0 right at 102svh (p = 0.728), the exact moment
+   Beat 2 (p = 0.73) dilates the Cinema Aperture Iris directly over Station 01's cube!
+   ===================================================================== */
+.jb[data-choreography] {
+  height: 240svh;
+  margin-bottom: -138svh;
+  pointer-events: none;
+}
+.jb[data-choreography] .jb-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 580px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Full-Bleed Porcelain + Architectural Dot-Grid SVG with Circular Aperture Hole */
+.jb-iris-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.jb-iris-ring {
+  fill: none;
+  stroke: #e8a317;
+  stroke-width: 2.2;
+  visibility: hidden;
+  filter: drop-shadow(0 0 12px rgba(240, 165, 0, 0.45));
+}
+.jb-iris-caliper {
+  fill: none;
+  stroke: rgba(19, 32, 52, 0.16);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 7;
+  visibility: hidden;
+}
+
+/* Main 2-Column Editorial + 2D Architecture Grid */
+.jb-grid {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 96px clamp(24px, 5vw, 72px) 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 4.7fr) minmax(0, 6.6fr);
+  align-items: center;
+  gap: clamp(28px, 4.5vw, 72px);
+}
+
+.jb-copy {
+  display: grid;
+}
+.jb-copy-block {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.jny-root .jb-title {
+  margin: 0;
+  font-size: clamp(46px, min(6.2vw, 9.2svh), 106px);
+  line-height: 0.93;
+  color: #132034;
+}
+.jb-dim { color: #7c8ea7; }
+.jb-lede {
+  margin: 18px 0 0;
+  max-width: 34ch;
+  font-size: clamp(15.5px, 1.15vw, 18.5px);
+  line-height: 1.54;
+  color: #4b5d76;
+  text-wrap: pretty;
+}
+.jb-ticker {
+  margin-top: 24px;
+  transform-origin: 0 50%;
+  transform: scale(max(0, calc(var(--e, 0) - var(--x, 0))));
+}
+
+/* =====================================================================
+   Synchronized 3-Panel 2D Living Architecture (.jb-fig)
+   ===================================================================== */
+.jb-fig {
+  position: relative;
+  justify-self: center;
+  width: min(630px, 100%, calc(64svh * 1.48));
+  aspect-ratio: 1.48;
+  container-type: inline-size;
+}
+.jb-wires {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.jb-wire {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ac) 46%, #99a6c2);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke 0.7s var(--jb-spring);
+}
+.jb-port {
+  fill: #ffffff;
+  stroke: color-mix(in srgb, var(--ac) 65%, #7c8aa8);
+  stroke-width: 1.5;
+  transition: stroke 0.7s var(--jb-spring);
+}
+.jb-bead {
+  fill: var(--ac);
+  stroke: #ffffff;
+  stroke-width: 2;
+  transition: fill 0.7s var(--jb-spring);
+}
+
+.jb-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: hidden;
+  visibility: hidden;
+  border-radius: max(15px, 2.5cqw);
+  background: #ffffff;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(19, 32, 52, 0.06),
+    0 2px 6px -2px rgba(19, 32, 80, 0.08),
+    0 34px 60px -32px rgba(19, 32, 80, 0.34);
+  transform-origin: 50% 50%;
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+.jb-panel[data-slot="0"][data-interactive="true"] { pointer-events: auto; }
+.jb-panel[data-slot="1"] { z-index: 3; }
+
+.jb-pin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2.3cqw 2.5cqw;
+  font-size: max(9.5px, 1.92cqw);
+  line-height: 1.38;
+  color: #132034;
+}
+.jb-phead {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 1.9em;
+  margin-bottom: 0.45em;
+}
+.jb-phead b { font-weight: 650; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jb-phead svg { flex: none; width: 1.15em; height: 1.15em; color: #66728f; }
+.jb-pmeta {
+  margin-left: auto;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.84em;
+  color: #8a94ab;
+  white-space: nowrap;
+}
+
+/* Panel 0: Interactive Six Stages */
+.jb-list {
+  flex: 1;
+  display: grid;
+  gap: 0.36em;
+  align-content: space-between;
+}
+.jny-root .jb-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.68em;
+  width: 100%;
+  padding: 0.52em 0.78em;
+  border: 0;
+  border-radius: 0.88em;
+  background: #f6f7fb;
+  color: #132034;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.65s var(--jb-spring), translate 0.65s var(--jb-spring), scale 0.4s var(--jb-spring);
+}
+.jny-root .jb-row:active { scale: 0.98; }
+.jb-row i {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--t);
+  transition: scale 0.65s var(--jb-spring);
+}
+.jb-row b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jb-row span {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.84em;
+  color: #8a94ab;
+}
+.jny-root .jb-row[data-active] {
+  background: color-mix(in srgb, var(--t) 15%, #ffffff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 32%, transparent);
+  translate: 0.42em 0;
+}
+.jny-root .jb-row[data-active] i { scale: 1.45; }
+
+/* Panel 1: Live Synchronized Stage Inspector */
+.jb-insp-seal {
+  width: 4.4em;
+  height: 4.4em;
+  margin: 0.65em auto 0.75em;
+  display: grid;
+  place-items: center;
+  border-radius: 1.2em;
+  background: color-mix(in srgb, var(--ac) 16%, #ffffff);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px color-mix(in srgb, var(--ac) 30%, transparent),
+    0 14px 26px -14px color-mix(in srgb, var(--ac) 65%, transparent);
+  transition: background-color 0.7s var(--jb-spring), box-shadow 0.7s var(--jb-spring);
+}
+.jb-insp-svg {
+  width: 60%;
+  height: 60%;
+  overflow: visible;
+}
+.jb-insp-glyph {
+  fill: color-mix(in srgb, var(--ac) 26%, transparent);
+  stroke: var(--ac);
+  stroke-width: 0.11;
+  transition: fill 0.7s var(--jb-spring), stroke 0.7s var(--jb-spring);
+}
+.jb-insp-deliv {
+  margin: 0 0 0.75em;
+  text-align: center;
+  font-weight: 650;
+  font-size: 1.04em;
+  letter-spacing: -0.015em;
+  color: #132034;
+}
+.jb-checks {
+  padding-top: 0.75em;
+  border-top: 1px solid #eef1f7;
+  display: grid;
+  gap: 0.42em;
+}
+.jb-check {
+  display: grid;
+  grid-template-columns: 1.25em 1fr;
+  align-items: center;
+  gap: 0.55em;
+  color: #7c89a6;
+  font-weight: 550;
+  font-size: 0.94em;
+  transition: color 0.6s var(--jb-spring);
+}
+.jb-check .jb-dot,
+.jb-check .jb-ok { grid-area: 1 / 1; }
+.jb-dot {
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.8px #d7dde9;
+}
+.jb-ok {
+  display: grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: 50%;
+  background: #1fae6f;
+  color: #ffffff;
+  scale: 0;
+  transition: scale 0.9s var(--jb-spring);
+}
+.jb-check[data-on] { color: #132034; }
+.jb-check[data-on] .jb-ok { scale: 1; }
+
+/* Panel 2: Direct Pipeline Strip with P10 Velocity-Squashing Progress Dot */
+.jb-pipe-in {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.1em;
+  padding: 0 2.5cqw;
+}
+.jb-pipe-end {
+  font-weight: 600;
+  font-size: 0.92em;
+  color: #3a4a66;
+  white-space: nowrap;
+}
+.jb-p10-track {
+  position: relative;
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 99px;
+  background: #e5eaf4;
+}
+.jb-p10-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: var(--ac);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: background-color 0.7s var(--jb-spring);
+}
+.jb-p10-dot {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--ac);
+  box-shadow: 0 0 0 3px #ffffff, 0 4px 12px -2px color-mix(in srgb, var(--ac) 75%, transparent);
+  transition: background-color 0.7s var(--jb-spring);
+  will-change: transform;
+}
+.jb-pipe-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.34em 0.8em;
+  border-radius: 99px;
+  background: #e3f7ee;
+  color: #15805a;
+  font-size: 0.84em;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.jb-pipe-tag i {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: #1fae6f;
+}
+
+/* =====================================================================
+   Beat 1 Golden Optical Aperture Lens (Centered directly over Station 01's Cube)
+   ===================================================================== */
+.jb-lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  display: grid;
+  place-items: center;
+  transform: scale(0);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+.jb-lens-ring {
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  border: 1.4px dashed rgba(224, 154, 0, 0.45);
+  box-shadow: 0 0 0 18px rgba(240, 165, 0, 0.06);
+  will-change: transform;
+}
+.jb-lens-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #fffaf0 0%, #fceac0 100%);
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 0 0 1.5px rgba(224, 154, 0, 0.38),
+    0 24px 52px -18px rgba(185, 119, 0, 0.52);
+}
+.jb-lens-svg {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  overflow: visible;
+}
+.jb-lens-glyph {
+  fill: rgba(240, 165, 0, 0.2);
+  stroke: #c78100;
+  stroke-width: 0.085;
+}
+.jb-lens-core b {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fffdf7;
+  font-family: var(--font-display), var(--font-page), sans-serif;
+  font-size: 13.5px;
+  color: #132034;
+}
+
+/* ---------- Mobile Polish (<= 859px) ---------- */
+@media (max-width: 859px) {
+  .jb-grid {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 16px;
+    padding: 80px 18px 24px;
+  }
+  .jny-root .jb-title { font-size: clamp(34px, 10vw, 48px); }
+  .jb-lede { margin-top: 8px; font-size: 14px; }
+  .jb-ticker { margin-top: 12px; }
+  .jb-fig {
+    width: min(352px, 92vw);
+    aspect-ratio: 0.80;
+  }
+  .jb-pin { padding: 2.8cqw 3.2cqw; font-size: max(9px, 2.7cqw); }
+  .jb-insp-seal { display: none; }
+  .jb-insp-deliv { text-align: left; margin-bottom: 0.45em; }
+  .jb-checks { padding-top: 0.45em; gap: 0.3em; }
+  .jb-pipe-tag { display: none; }
+  .jb-lens { width: 92px; height: 92px; margin: -46px 0 0 -46px; }
+  .jb-lens-core { width: 92px; height: 92px; }
+  .jb-lens-svg { width: 52px; height: 52px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jb-row, .jb-row i, .jb-insp-seal, .jb-insp-glyph, .jb-check, .jb-ok, .jb-wire, .jb-port, .jb-bead, .jb-p10-fill, .jb-p10-dot {
+    transition: none !important;
+  }
+}

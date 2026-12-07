@@ -5,8 +5,8 @@ import "./journey/journey.css";
 import "@/components/journey/closing.css";
 import ProcessJourney from "@/components/journey/process-journey";
 import HeroPortal from "@/components/journey/hero-portal";
-import StudioHall from "@/components/journey/studio-hall";
-import GlassFolder from "@/components/journey/glass-folder";
+import JourneyBridge from "@/components/journey/journey-bridge";
+import LegacyStudioLinks from "@/components/journey/legacy-studio-links";
 import JourneyReveal from "@/components/journey/reveal";
 import HeaderTheme from "@/components/journey/header-theme";
 import PerformanceReview from "@/components/journey/performance-review";
@@ -34,14 +34,16 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <div className={`jny-root ${pageFont.variable} ${displayFont.variable}`} id="top">
+      <link rel="preload" href="/holographic-start/holographic-start.glb?v=continuous-glass-4" as="fetch" crossOrigin="anonymous" />
+      <link rel="preload" href="/hero-clouds/cloud-puff.png" as="image" crossOrigin="anonymous" />
+      <LegacyStudioLinks />
       <WordmarkDefs />
       <PageLoader />
       <JourneyHeader />
       <main>
         <HeroPortal />
+        <JourneyBridge />
         <ProcessJourney />
-        <StudioHall />
-        <GlassFolder />
         <ClosingChapters />
       </main>
       <JourneyFooter />

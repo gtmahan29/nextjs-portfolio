@@ -5,7 +5,7 @@ export type SceneQuality = {
   reflectionSize: number; textureSize: number; antialias: boolean;
 };
 export const SCENE_QUALITY: Record<SceneTier,SceneQuality> = {
-  low: {tier:"low",pixelRatio:1.5,maxPixels:1_200_000,fps:30,shadows:1024,shadowHz:10,reflections:0,reflectionSize:256,textureSize:512,antialias:true},
+  low: {tier:"low",pixelRatio:1.5,maxPixels:1_200_000,fps:30,shadows:512,shadowHz:8,reflections:0,reflectionSize:256,textureSize:512,antialias:true},
   balanced: {tier:"balanced",pixelRatio:2,maxPixels:2_400_000,fps:60,shadows:1024,shadowHz:15,reflections:1,reflectionSize:512,textureSize:1024,antialias:true},
   high: {tier:"high",pixelRatio:2,maxPixels:4_000_000,fps:60,shadows:2048,shadowHz:20,reflections:1,reflectionSize:768,textureSize:1200,antialias:true},
 };

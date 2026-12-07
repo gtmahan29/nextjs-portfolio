@@ -1,0 +1,795 @@
+/* =====================================================================
+   Studio Opening — 4-Beat Product-UI Studio Triptych -> Animated Title -> 3D Laptop Zoom-Out
+   Beat 0: 3 crisp /about-grade Product-UI Studio Cards (What I build,
+           Selected work, Your scope) with real live micro-UI anatomy
+   Beat 1: Cards 02 & 03 tuck behind (0.74x); Card 01 glides center (1.2x)
+           and fans its miniature browser & mobile surfaces apart
+   Beat 2: All 3 cards converge & physically morph (268x178 -> 102x102)
+           into the charged dark Showroom Core Sphere + radial star glyph
+   Beat 3: Radial #0a0f1d showroom portal + pure spring-choreographed title
+           ("Built to [✦] live / on every screen.", plucked P11 wave, P6 surface rail)
+           that zooms out smoothly via createLaptopTransfer into StudioHall's Laptop 01.
+   One shared curve (--ease-spring). Nothing fades.
+   ===================================================================== */
+
+.so-opening {
+  --so-ink: #132034;
+  --so-muted: #4b5d76;
+  --so-dim: #7c8ea7;
+  --so-night: #0a0f1d;
+  --so-night-glow: #18214a;
+  --so-accent: #2433e6;
+  --so-gx: clamp(22px, 5.5vw, 108px);
+  --so-spring: var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+  position: relative;
+  color: var(--so-ink);
+  background:
+    radial-gradient(70% 48% at 50% 66%, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, #f4f7fb 0%, #e4ecf4 56%, #d6e2ef 100%);
+}
+
+.so-opening .jm-m { padding-bottom: 0.22em; margin-bottom: -0.22em; }
+.so-opening:not([data-choreography]) .jm-in { transform: none; }
+.so-opening:not([data-choreography]) .pop { transform: none; }
+
+/* Seamless direct color handoff from GlassFolder (#e2eaf2) into Pricing (#d2deea) */
+.jny-root .jny-chapters.so-studio-pricing .jc-pricing {
+  background: linear-gradient(180deg, #e2eaf2 0%, var(--jny-chapter-sky) 16%, #e3ebf3 48%, var(--jny-chapter-mist) 100%);
+}
+
+/* ---------- Typography ---------- */
+.jny-root .so-title {
+  margin: 0;
+  font-size: clamp(46px, min(6.6vw, 9.8svh), 116px);
+  line-height: 0.93;
+  color: var(--so-ink);
+}
+.jny-root .so-say {
+  margin: 0;
+  font-size: clamp(42px, min(5.8vw, 8.8svh), 102px);
+  line-height: 0.94;
+  color: var(--so-ink);
+}
+.jny-root .so-dim { color: var(--so-dim); }
+.jny-root .so-lede {
+  margin: clamp(14px, 2svh, 22px) auto 0;
+  max-width: 44ch;
+  font-size: clamp(15px, 1.08vw, 18px);
+  line-height: 1.52;
+  letter-spacing: -0.008em;
+  color: var(--so-muted);
+  text-wrap: pretty;
+}
+
+/* ---------- Beat 3 Animated Title Typography & Elements ---------- */
+.jny-root .so-night-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.04em;
+  font-size: clamp(48px, min(7.6vw, 11.4svh), 130px);
+  line-height: 0.94;
+  color: #f4f7fb;
+}
+.so-night-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2em;
+}
+.so-night-dim { color: #8c9cc0; }
+
+/* Inline P5a Morphing Studio Emblem inside Beat 3 headline */
+.so-emblem {
+  display: inline-grid;
+  place-items: center;
+  width: 0.78em;
+  height: 0.78em;
+  border-radius: 0.24em;
+  background: linear-gradient(155deg, rgba(52, 74, 240, 0.92) 0%, rgba(28, 41, 140, 0.96) 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(196, 212, 255, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.34),
+    0 14px 36px -6px rgba(36, 51, 230, 0.72);
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.so-emblem-svg {
+  width: 58%;
+  height: 58%;
+  overflow: visible;
+}
+.so-emblem-glyph {
+  fill: rgba(244, 247, 251, 0.22);
+  stroke: #f4f7fb;
+  stroke-width: 0.12;
+  stroke-linejoin: round;
+}
+
+/* P11 Plucked + Breathing Luminous Horizon String */
+.so-string {
+  display: block;
+  width: min(560px, 78vw);
+  height: 38px;
+  margin: clamp(22px, 3.2svh, 36px) auto 0;
+  overflow: visible;
+}
+.so-string-path {
+  fill: none;
+  stroke: rgba(159, 176, 255, 0.56);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 10px rgba(111, 134, 255, 0.5));
+}
+.so-string-dot {
+  fill: #f4f7fb;
+  stroke: #4a63ff;
+  stroke-width: 1.8;
+}
+
+/* P6 Velocity-Stretching Travelling Capsule Surface Rail */
+.so-srail {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: clamp(14px, 2.2svh, 24px);
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(17, 25, 48, 0.78);
+  box-shadow:
+    inset 0 0 0 1px rgba(159, 176, 255, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 22px 44px -18px rgba(0, 0, 0, 0.7);
+  transform-origin: 50% 50%;
+}
+.so-srail-cap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: #f4f7fb;
+  box-shadow:
+    inset 0 -2px 5px rgba(19, 32, 52, 0.12),
+    0 10px 24px -8px rgba(159, 176, 255, 0.5);
+  transform: scale(0);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+.so-srail-item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #98a8ca;
+  white-space: nowrap;
+  transition: color 0.55s var(--so-spring);
+}
+.so-srail-item b {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7da8;
+  transition: color 0.55s var(--so-spring);
+}
+.so-srail-item[data-active] { color: #0a0f1d; }
+.so-srail-item[data-active] b { color: var(--so-accent); }
+
+/* ---------- Static / Reduced-Motion Flow ---------- */
+.so-opening:not([data-choreography]) .so-stage {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 36px;
+  padding: clamp(104px, 13svh, 148px) var(--so-gx) clamp(56px, 8svh, 88px);
+}
+.so-opening:not([data-choreography]) .so-copy {
+  display: grid;
+  gap: 32px;
+}
+.so-opening:not([data-choreography]) .so-deck {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+}
+.so-opening:not([data-choreography]) .so-floor,
+.so-opening:not([data-choreography]) .so-core-orbit,
+.so-opening:not([data-choreography]) .so-core-face { display: none; }
+.so-opening:not([data-choreography]) .so-tcard {
+  position: static;
+  transform: none;
+  text-decoration: none;
+}
+.so-opening:not([data-choreography]) .so-tcard-body {
+  position: static;
+  translate: none;
+  width: 268px;
+  height: 178px;
+  border-radius: 22px;
+}
+.so-opening:not([data-choreography]) .so-night {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  padding: clamp(44px, 7svh, 72px) 24px;
+  border-radius: 28px;
+  background:
+    radial-gradient(60% 55% at 50% 58%, var(--so-night-glow) 0%, rgba(24, 33, 74, 0) 70%),
+    var(--so-night);
+}
+.so-opening:not([data-choreography]) .so-srail-item[data-active] {
+  background: #f4f7fb;
+}
+
+/* =====================================================================
+   Redesigned Crisp Product-UI Studio Cards (01 / 02 / 03)
+   ===================================================================== */
+.jny-root .so-tcard {
+  text-decoration: none;
+  color: var(--so-ink);
+}
+.so-tcard-body {
+  display: grid;
+  place-items: stretch;
+  width: 268px;
+  height: 178px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(19, 32, 52, 0.07),
+    0 2px 6px -2px rgba(19, 32, 80, 0.08),
+    0 32px 58px -28px rgba(19, 32, 80, 0.36);
+  scale: 1;
+  transition: scale 0.45s var(--so-spring), box-shadow 0.55s var(--so-spring);
+}
+@media (hover: hover) and (pointer: fine) {
+  .so-tcard:hover .so-tcard-body {
+    scale: 1.032;
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 0 0 1px rgba(36, 51, 230, 0.2),
+      0 36px 64px -26px rgba(19, 32, 80, 0.44);
+  }
+  .so-tcard:hover .so-tcard-idx svg { translate: 2px -2px; color: var(--so-accent); }
+}
+.so-tcard:active .so-tcard-body { scale: 0.96; }
+.so-tcard:focus-visible { outline: 2.5px solid var(--so-accent); outline-offset: 6px; border-radius: 24px; }
+
+.so-tcard-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 13px 12px;
+  text-align: left;
+}
+
+/* Shared crisp micro-UI stage box inside each card */
+.so-ui {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 106px;
+  padding: 8px 9px;
+  border-radius: 13px;
+  background: #f5f7fc;
+  box-shadow: inset 0 0 0 1px rgba(19, 32, 52, 0.055);
+  overflow: hidden;
+}
+.so-ui-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.so-ui-bar b {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--so-ink);
+}
+.so-pill-green,
+.so-pill-blue {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 650;
+  padding: 2px 6.5px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.so-pill-green { background: #e3f7ee; color: #15805a; }
+.so-pill-blue { background: #e8ecff; color: #2433e6; }
+
+/* Card 01 Micro-UI: Live Mini Browser + Dark iPhone Frame (fans on Beat 1 via --bx) */
+.so-ui-surfaces {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 7px;
+  padding: 8px;
+}
+.so-mini-browser {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(19, 32, 52, 0.07), 0 8px 16px -10px rgba(19, 32, 80, 0.25);
+  overflow: hidden;
+  transform: translate3d(calc(var(--bx, 0) * -4px), calc(var(--bx, 0) * -2px), 0);
+}
+.so-mini-chrome {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 6px;
+  border-bottom: 1px solid #eef1f7;
+  background: #fbfcff;
+}
+.so-mini-chrome > i { width: 4.5px; height: 4.5px; border-radius: 50%; background: #ff6a4d; flex: none; }
+.so-mini-chrome > i:nth-child(2) { background: #ffb21e; }
+.so-mini-chrome > i:nth-child(3) { background: #14c4a8; }
+.so-mini-chrome em {
+  margin-left: 3px;
+  font-style: normal;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 7.5px;
+  color: #6b7590;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.so-mini-chrome b {
+  margin-left: auto;
+  padding: 1px 4.5px;
+  border-radius: 99px;
+  background: #e3f7ee;
+  color: #15805a;
+  font-size: 7.5px;
+  font-weight: 700;
+}
+.so-mini-canvas {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 6px;
+  align-items: center;
+  padding: 7px;
+}
+.so-mini-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.so-mini-copy strong {
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--so-ink);
+}
+.so-mini-line {
+  display: block;
+  width: 82%;
+  height: 3.5px;
+  border-radius: 99px;
+  background: #dfe5f1;
+}
+.so-mini-pill {
+  padding: 2.5px 6px;
+  border-radius: 99px;
+  background: var(--so-ink);
+  color: #ffffff;
+  font-size: 7.5px;
+  font-weight: 600;
+}
+.so-mini-grad {
+  height: 46px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #4a63ff 0%, #8b6dff 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.so-mini-phone {
+  width: 52px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  border-radius: 10px;
+  background: #131e36;
+  box-shadow: 0 8px 18px -10px rgba(10, 15, 29, 0.55);
+  transform: translate3d(calc(var(--bx, 0) * 5px), calc(var(--bx, 0) * 2px), 0);
+}
+.so-mini-notch {
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.so-mini-phone-art {
+  width: 100%;
+  flex: 1;
+  border-radius: 6px;
+  background: linear-gradient(150deg, #4a63ff 0%, #14b39a 100%);
+}
+.so-mini-phone em {
+  font-style: normal;
+  font-size: 7.5px;
+  font-weight: 600;
+  color: #c2cef0;
+  white-space: nowrap;
+}
+
+/* Card 02 Micro-UI: Real Archive Rows with Live Highlight */
+.so-arch-list {
+  display: grid;
+  gap: 4px;
+}
+.so-arch-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4.5px 7px;
+  border-radius: 7px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(19, 32, 52, 0.05);
+  font-size: 9.5px;
+  transition: background-color 0.7s var(--so-spring), translate 0.7s var(--so-spring);
+}
+.so-arch-row i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--t);
+  transition: scale 0.7s var(--so-spring);
+}
+.so-arch-row b {
+  font-weight: 600;
+  color: var(--so-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.so-arch-row em {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #7c89a6;
+}
+.so-deck[data-hot="0"] .so-arch-row[data-row="0"],
+.so-deck[data-hot="1"] .so-arch-row[data-row="1"],
+.so-deck[data-hot="2"] .so-arch-row[data-row="2"] {
+  background: color-mix(in srgb, var(--t) 12%, #ffffff);
+  translate: 3px 0;
+}
+.so-deck[data-hot="0"] .so-arch-row[data-row="0"] i,
+.so-deck[data-hot="1"] .so-arch-row[data-row="1"] i,
+.so-deck[data-hot="2"] .so-arch-row[data-row="2"] i {
+  scale: 1.4;
+}
+
+/* Card 03 Micro-UI: Live Scope Milestones + Progress Bar */
+.so-scope-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 4px;
+}
+.so-scope-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 7px 6px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(19, 32, 52, 0.06);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--so-ink);
+}
+.so-scope-chip[data-active="true"] {
+  background: var(--so-ink);
+  color: #f4f7fb;
+  box-shadow: 0 8px 16px -10px rgba(19, 32, 80, 0.55);
+}
+.so-chk {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1fae6f;
+  color: #ffffff;
+}
+.so-pulse {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #6d83ff;
+  box-shadow: 0 0 0 3px rgba(109, 131, 255, 0.32);
+}
+.so-scope-track {
+  display: block;
+  height: 4.5px;
+  margin-top: auto;
+  border-radius: 99px;
+  background: #e4e9f4;
+  overflow: hidden;
+}
+.so-scope-track em {
+  display: block;
+  height: 100%;
+  width: 68%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #1fae6f 0%, #2433e6 100%);
+  transition: width 0.9s var(--so-spring);
+}
+.so-deck[data-hot="1"] .so-scope-track em { width: 84%; }
+.so-deck[data-hot="2"] .so-scope-track em { width: 100%; }
+
+/* Clean Editorial Card Footer (Flush-left title/subtitle + right monospace index & arrow) */
+.so-tcard-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+}
+.so-tcard-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.so-tcard-copy strong {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--so-ink);
+}
+.so-tcard-copy small {
+  font-size: 11px;
+  color: var(--so-muted);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.so-tcard-idx {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: #8291ad;
+}
+.so-tcard-idx em {
+  font-style: normal;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+.so-tcard-idx svg {
+  transition: translate 0.55s var(--so-spring), color 0.55s var(--so-spring);
+}
+
+/* =====================================================================
+   Live Pinned 4-Beat Product-UI Triptych + Laptop Zoom-Out Choreography
+   ===================================================================== */
+.so-opening[data-choreography] { height: 420svh; }
+.so-opening[data-choreography] .so-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 580px;
+  overflow: hidden;
+  will-change: transform;
+}
+/* Exact full-viewport geometry during 3D laptop zoom-out projection */
+.so-opening[data-choreography] .so-stage.jny-laptop-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  transform-origin: 0 0;
+  z-index: 41;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+
+.so-opening[data-choreography] .so-copy {
+  position: absolute;
+  left: 50%;
+  top: clamp(92px, 12.2svh, 138px);
+  z-index: 3;
+  translate: -50% 0;
+  width: min(92vw, 840px);
+  display: grid;
+  text-align: center;
+  pointer-events: none;
+}
+.so-opening[data-choreography] .so-copy > .so-block { grid-area: 1 / 1; }
+
+.so-opening[data-choreography] .so-deck {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  perspective: 1400px;
+  perspective-origin: 50% 58%;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.so-floor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(740px, 82vw);
+  height: 54px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(19, 36, 60, 0.16) 0%, rgba(19, 36, 60, 0) 74%);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.so-core-orbit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 152px;
+  height: 152px;
+  margin: -76px 0 0 -76px;
+  border-radius: 50%;
+  border: 1.25px dashed rgba(36, 51, 230, 0.3);
+  transform: scale(0);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.so-opening[data-choreography] .so-tcard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+  transform: scale(0);
+  pointer-events: none;
+  will-change: transform;
+}
+.so-opening[data-choreography] .so-tcard-0 { z-index: 3; }
+.so-opening[data-choreography] .so-tcard-1 { z-index: 2; }
+.so-opening[data-choreography] .so-tcard-2 { z-index: 1; }
+.so-opening[data-choreography] .so-tcard[data-live="true"] { pointer-events: auto; }
+.so-opening[data-choreography] .so-tcard-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  will-change: width, height, border-radius;
+}
+
+/* Card 01 (268x178 white product card) -> Dark Core Sphere (102x102 navy sphere) morph */
+.so-opening[data-choreography] .so-tcard-0 .so-tcard-body {
+  background: color-mix(in srgb, var(--so-ink) calc(var(--m, 0) * 100%), #ffffff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(1 - 0.78 * var(--m, 0))),
+    0 0 0 1px rgba(19, 32, 52, calc(0.07 * (1 - var(--m, 0)))),
+    0 32px 58px -24px rgba(19, 32, 80, calc(0.36 + 0.38 * var(--m, 0)));
+}
+.so-opening[data-choreography] .so-tcard-0 .so-tcard-face {
+  transform: translate3d(0, calc(var(--m, 0) * -170px), 0) scale(calc(1 - var(--m, 0) * 0.4));
+}
+.so-core-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: translate3d(0, calc((1 - var(--m, 0)) * 96px), 0);
+}
+.so-core-svg {
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+}
+.so-core-glyph {
+  fill: rgba(159, 176, 255, 0.22);
+  stroke: #f4f7fb;
+  stroke-width: 0.1;
+}
+
+/* Beat 3 — Midnight Showroom Radial Portal + Centered Kinetic Title Stage */
+.so-opening[data-choreography] .so-night {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background:
+    radial-gradient(60% 55% at 50% 58%, var(--so-night-glow) 0%, rgba(24, 33, 74, 0) 70%),
+    var(--so-night);
+  clip-path: circle(0vmax at 50% 64%);
+  pointer-events: none;
+  will-change: clip-path;
+}
+.so-opening[data-choreography] .so-night-inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 72px var(--so-gx) 44px;
+  transform-origin: 50% 54%;
+  will-change: transform;
+}
+.so-opening[data-choreography] .so-b3 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: min(94vw, 960px);
+}
+.so-opening[data-choreography] .so-night .pop {
+  transform: scale(max(0, calc(var(--e, 0) - var(--x, 0))));
+}
+
+/* ---------- Mobile Polish (<= 759px) ---------- */
+@media (max-width: 759px) {
+  .so-opening { --so-gx: 20px; }
+  .so-opening[data-choreography] { height: 420svh; }
+  .so-opening[data-choreography] .so-copy { top: clamp(84px, 10.5svh, 112px); }
+  .jny-root .so-title { font-size: clamp(38px, 11.5vw, 56px); }
+  .jny-root .so-say { font-size: clamp(34px, 10.2vw, 50px); }
+  .jny-root .so-night-title { font-size: clamp(40px, 11.4vw, 58px); }
+  .jny-root .so-lede { font-size: 14.5px; }
+
+  .so-tcard-body { width: 232px; height: 128px; border-radius: 18px; }
+  .so-tcard-face { padding: 7px 10px 8px; }
+  .so-ui { height: 70px; padding: 5px 6px; border-radius: 10px; }
+  .so-mini-phone { width: 42px; padding: 4px; gap: 3px; }
+  .so-mini-phone em { font-size: 6.5px; }
+  .so-mini-chrome { padding: 3px 5px; }
+  .so-mini-canvas { padding: 4px 6px; gap: 4px; }
+  .so-mini-copy { gap: 2.5px; }
+  .so-mini-grad { height: 26px; }
+  .so-mini-copy strong { font-size: 9px; }
+  .so-mini-pill { padding: 1.5px 5px; font-size: 6.5px; }
+  .so-arch-row { padding: 2.5px 5px; font-size: 8px; }
+  .so-scope-chip { padding: 4.5px 5px; gap: 3px; font-size: 8px; }
+  .so-tcard-foot { padding-top: 6px; }
+  .so-tcard-copy strong { font-size: 13px; }
+  .so-tcard-copy small { font-size: 10px; }
+  .so-core-orbit { width: 126px; height: 126px; margin: -63px 0 0 -63px; }
+  .so-core-svg { width: 36px; height: 36px; }
+
+  .so-string { width: 88vw; height: 30px; }
+  .so-srail { gap: 2px; padding: 4px; }
+  .so-srail-item { padding: 8px 11px; font-size: 12px; gap: 5px; }
+  .so-srail-item b { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .so-opening .jm-in,
+  .so-opening .pop { transform: none; }
+  .so-arch-row,
+  .so-arch-row i,
+  .so-scope-track em { transition: none !important; }
+}

@@ -5,6 +5,7 @@ import { FOCUS, STATIONS } from "./data";
 import { buildStation, type Extras } from "./buildings";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
+import { loadStudioLighting } from "./studio-lighting";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { createDotTrail } from "./dot-trail";
 import { createRouteRibbon } from "./route-ribbon";
@@ -115,13 +116,21 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     let initialized=false;
     scope.defer(()=>{if(!initialized){disposeSceneResources(scene);renderer.dispose();}});
     scene.background = BG.clone();
-    const environmentGenerator = new THREE.PMREMGenerator(renderer);
-    const studio = new RoomEnvironment();
-    const environment = environmentGenerator.fromScene(studio, .04);
-    scene.environment = environment.texture;
-    studio.dispose();
-    environmentGenerator.dispose();
-    scope.defer(()=>environment.dispose());
+    const lighting = await loadStudioLighting("/models/journey/process-lighting.bin.gz", signal);
+    if (lighting) {
+      scope.defer(() => lighting.dispose());
+      scene.environment = lighting;
+    } else {
+      signal.throwIfAborted();
+      const generator = new THREE.PMREMGenerator(renderer);
+      const studio = new RoomEnvironment();
+      const environment = generator.fromScene(studio, .04);
+      scene.environment = environment.texture;
+      studio.dispose();
+      generator.dispose();
+      scope.defer(() => environment.dispose());
+    }
+    await yieldToMain(signal);
     const fog = new THREE.Fog(BG, 130, 360);
     scene.fog = fog;
     const camera = new THREE.PerspectiveCamera(20, 1, 0.5, 2600);
@@ -478,7 +487,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     }
 
     districtFootprints.push(...buildInterstationDistricts(B, ROUTE, ST_INDEX));
-    const saveData = quality.tier === "low";
+    let syncRendering = () => {};
     const prepareStation = (model: THREE.Group) =>
       queueSceneSetup(signal, () => warmScene(renderer, model, camera, scope, signal, scene));
     const capacityField = stations[4].extras.capacityField;
@@ -582,7 +591,12 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     // Station 04 loads in the background: it is far from where the journey starts.
     const provingGround = stations[3].extras.provingGround;
     if (provingGround) scope.defer(() => provingGround.dispose());
-    await Promise.all([finale.ready, sparkArtifact?.ready, sparkStudio?.ready, shapeStudio?.ready, systemFoundry?.ready]);
+    // Each rig already owns its placeholder and disposal. A late or failed model
+    // must not prevent the campus and its controls from drawing a first frame.
+    for (const rig of [sparkArtifact, sparkStudio, shapeStudio, systemFoundry]) {
+      void rig?.ready.then(() => { if (!signal.aborted) syncRendering(); })
+        .catch(error => { if (!signal.aborted) console.warn("Station model unavailable", error); });
+    }
     if (signal.aborted) throw new DOMException("Scene initialization aborted", "AbortError");
     finale.root.position.copy(padPos);
     scene.add(finale.root);
@@ -708,8 +722,8 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     rocks.instanceMatrix.needsUpdate = true;
     scene.add(rocks);
 
-    let visible = true;
-    let syncRendering = () => {};
+    const initialBounds = section.getBoundingClientRect();
+    let visible = initialBounds.bottom > 0 && initialBounds.top < innerHeight;
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       // A dark section below (tracked by HeaderTheme) keeps its light-on-dark header.
@@ -749,10 +763,12 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       camera.clearViewOffset();
       camera.updateProjectionMatrix();
       sectionTop = section.getBoundingClientRect().top + window.scrollY;
-      entrySpan = reduce ? 0 : window.innerHeight * 2.2;
+      const sectionStyle=getComputedStyle(section);
+      const entryRaw=sectionStyle.getPropertyValue('--entry-span').trim();
+      const entryPixels=entryRaw ? (parseFloat(entryRaw)||0)*(entryRaw.endsWith('vh')?innerHeight/100:1) : window.innerHeight * 2.2;
+      entrySpan = reduce ? 0 : entryPixels;
       conversationSpan = window.innerHeight * (reduce ? 1.2 : 2.2);
       unlockSpan = window.innerHeight * (reduce ? 1.4 : UNLOCK_SCROLL_VH);
-      const sectionStyle=getComputedStyle(section);
       const showcaseSpan=sectionStyle.getPropertyValue('--showcase-span').trim();
       const showcasePixels=(parseFloat(showcaseSpan)||0)*(showcaseSpan.endsWith('vh')?innerHeight/100:1);
       const laptopSpan=sectionStyle.getPropertyValue('--laptop-span').trim();
@@ -762,7 +778,9 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       syncRendering();
     };
     window.addEventListener("resize", resize);
-    scope.defer(()=>window.removeEventListener("resize",resize));
+    const onProtoChange = () => { lastEntryProgress = -1; snapOnNextFrame = true; resize(); };
+    window.addEventListener("intro-proto-change", onProtoChange);
+    scope.defer(()=>{ window.removeEventListener("resize",resize); window.removeEventListener("intro-proto-change", onProtoChange); });
     resize();
     const layoutObserver=new ResizeObserver(resize);layoutObserver.observe(section);layoutObserver.observe(canvas);
     scope.defer(()=>layoutObserver.disconnect());
@@ -778,13 +796,8 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       smoothScrollTo(sectionTop + entrySpan + scrollSpan * storyToScroll(progress));
     // Station stops: a fast flick that skips stations brings the camera to each skipped one in
     // turn (a short hold, then on), as long as the stations are on screen. The dock jumps straight.
-    const STOPS = FOCUS.map((f, i) => i === 5 ? LAUNCH_ENTRY : f);
-    const nearestStation = (value: number) => FOCUS.reduce((best, f, i) => Math.abs(value - f) < Math.abs(value - FOCUS[best]) ? i : best, 0);
-    const stationStops = createBeatGovernor({ last: FOCUS.length - 1, dwell: 1.05, minDwell: .85, budget: 2.7, replay: 3 });
-    let stationJumpUntil = 0;
     const jump = (i: number) => (ev: Event) => {
       ev.preventDefault();
-      stationJumpUntil = performance.now() + 1600;
       jumpToProgress(i === 5 ? LAUNCH_ENTRY : FOCUS[i]);
     };
     const jumpers = stepEls.map((_, i) => jump(i));
@@ -862,6 +875,9 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     const unlockProgress = () => THREE.MathUtils.clamp((readScroll()-sectionTop-entrySpan-scrollSpan-conversationSpan)/Math.max(1,unlockSpan),0,1);
     const smoothUnlock = createCameraProgress(unlockProgress(), .38);
     const isolatedWorld = new Map<THREE.Object3D, boolean>();
+    const entryCulled = new Map<THREE.Object3D, boolean>();
+    let sparkTop: THREE.Object3D | null = sparkArtifact?.root ?? null;
+    while (sparkTop?.parent && sparkTop.parent !== scene) sparkTop = sparkTop.parent;
     let lastEntryProgress = -1;
     let last = performance.now();
     let active = -1;
@@ -901,12 +917,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       last = now;
       time += dt;
 
-      const rawP = progress();
-      // Hold the camera on a skipped station until it has been seen (see STOPS above).
-      const pickedStation = nearestStation(rawP);
-      const stationsLive = !reduce && now > stationJumpUntil && entryProgress() >= .999 && rawP >= FOCUS[0] - .04 && rawP <= FOCUS[5] + .03;
-      const heldStation = stationStops.step(pickedStation, springDt, stationsLive, reduce);
-      const p = heldStation === pickedStation ? rawP : STOPS[heldStation];
+      const p = progress();
       const immediate=reduce||snapOnNextFrame;
       previousScrollY=scrollY;
       // The route fills with the scroll, continuously. A heavier, critically damped follower
@@ -982,7 +993,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
         if (entry) entry.dataset.beat = String(entryBeat);
         if (entryFootnote) entryFootnote.hidden = true;
         if (entrySkip) entrySkip.style.visibility = entryP < .93 ? "visible" : "hidden";
-        if (entry) entry.style.visibility = entryP < .995 ? "visible" : "hidden";
+        if (entry) entry.style.visibility = entrySpan > 0 && entryP < .995 ? "visible" : "hidden";
         if (tagEl?.parentElement) tagEl.parentElement.style.opacity = `${sm(.86, .98, entryP)}`;
       }
       const introBeat = Number(entry?.dataset.beat ?? 0);
@@ -999,7 +1010,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
         if (reduce) spring.snap(glyphGoals[i]); else spring.step(glyphGoals[i], springDt);
         faceShrink[i] = 1 - THREE.MathUtils.clamp(spring.value * 1.5, 0, 1);
       });
-      entryPaperMesh.visible = entryP < .995;
+      entryPaperMesh.visible = entrySpan > 0 && entryP < .995;
       entryPaperMesh.material.uniforms.opacity.value = 1 - reveal;
 
       const s = Math.min(L - 0.01, Math.max(0.01, POD(pS)));
@@ -1181,6 +1192,16 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
           concierge.style.setProperty("--cube-x", `${x}px`); concierge.style.setProperty("--cube-y", `${y}px`); concierge.style.setProperty("--cube-r", `${r}px`);
         }
       }
+      // Cull the hidden 6-station 3D campus whenever entryPaperMesh completely covers it (huge GPU win!).
+      if (entrySpan > 0 && entryP < .80 && reveal < .005 && unlock <= .001) {
+        for (const child of scene.children) {
+          if (child === sparkTop || child === entryPaperMesh || child instanceof THREE.Light) continue;
+          if (!entryCulled.has(child)) { entryCulled.set(child, child.visible); child.visible = false; }
+        }
+      } else if (entryCulled.size) {
+        entryCulled.forEach((wasVisible, child) => { child.visible = wasVisible; });
+        entryCulled.clear();
+      }
       // This lower set is below the old campus floor. Retire that set's depth as
       // well as its color, so no hidden floor can occlude the descending key.
       if (unlock > .001) {
@@ -1341,22 +1362,26 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       finaleMotion.update(finaleBeat, springDt, reduce);
       finaleCopy?.classList.toggle("jny-on", finaleBeat === 0);
 
-      if (now - lastShadowUpdate > 1000/adaptive.current.shadowHz) {
-        renderer.shadowMap.needsUpdate = true;
-        lastShadowUpdate = now;
+      // The opaque showcase covers the canvas once its doors are fully open.
+      const covered = projectShowcase && unlockChapter.opening >= .9999 && canvas.dataset.sceneReady === "true";
+      if (!covered) {
+        if (now - lastShadowUpdate > 1000/adaptive.current.shadowHz) {
+          renderer.shadowMap.needsUpdate = true;
+          lastShadowUpdate = now;
+        }
+        if (profileEnabled) renderer.info.reset();
+        const renderStart = performance.now();
+        renderer.render(scene, camera);
+        if(adaptive.sample(now,performance.now()-renderStart,elapsed)) {
+          qualityReduced=true;reflectionsEnabled=adaptive.current.tier==="high";
+          reflection.visible=reflectionsEnabled;resize();
+        }
+        if (!canvas.dataset.sceneReady) canvas.dataset.sceneReady = "true";
+        if (!section.dataset.sceneRendered) section.dataset.sceneRendered = "true";
+        if (canvas.dataset.quality !== adaptive.current.tier) canvas.dataset.quality = adaptive.current.tier;
       }
-      if (profileEnabled) renderer.info.reset();
-      const renderStart = performance.now();
-      renderer.render(scene, camera);
-      sceneProfiler.end(now,{phase:active+1,reflections:reflectionsEnabled,quality:adaptive.current.tier});
-      if(adaptive.sample(now,performance.now()-renderStart,elapsed)) {
-        qualityReduced=true;reflectionsEnabled=adaptive.current.tier==="high";
-        reflection.visible=reflectionsEnabled;resize();
-      }
-      canvas.dataset.sceneReady="true";
-      section.dataset.sceneRendered="true";
-      canvas.dataset.quality=adaptive.current.tier;
-      if (profileEnabled) {
+      sceneProfiler.end(now, { phase: active + 1, reflections: reflectionsEnabled, quality: adaptive.current.tier });
+      if (profileEnabled && !covered) {
         profileFrames.push(performance.now() - frameStart);
         profileCalls.push(renderer.info.render.calls); profileTriangles.push(renderer.info.render.triangles);
         if (profileFrames.length > 120) { profileFrames.shift(); profileCalls.shift(); profileTriangles.shift(); }
@@ -1418,8 +1443,6 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     // Measure again, then draw the current destination before revealing the canvas.
     resize();prepared=true;snapOnNextFrame=true;
     // Loading must never navigate. Explicit links alone choose a destination.
-    const wasVisible=visible;visible=true;frame(performance.now());visible=wasVisible;
-    if(!visible){cancelAnimationFrame(raf);raf=0;}
     syncRendering();
     return scope.dispose;
 

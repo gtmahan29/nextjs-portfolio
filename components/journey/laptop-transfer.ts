@@ -20,8 +20,8 @@ export function screenMatrix(points:ScreenPoint[],width:number,height:number){
 
 /** One model, one hinge and one camera throughout the page-to-showroom handoff. */
 export function createLaptopTransfer(hall:HTMLElement,device:THREE.Group,screen:THREE.Mesh){
-  const journey=document.getElementById('journey');
-  let page=journey?.querySelector<HTMLElement>('[data-laptop-source="unlock-chapter"]');
+  const journey=document.getElementById('journey')??document.querySelector<HTMLElement>('[data-laptop-host]');
+  let page=journey?.querySelector<HTMLElement>('[data-laptop-source]');
   const stage=hall.querySelector<HTMLElement>('.lumen-stage')!;
   const lid=device.getObjectByName('lid');
   if(!lid)throw new Error('Laptop transfer requires the authored lid pivot');
@@ -38,7 +38,7 @@ export function createLaptopTransfer(hall:HTMLElement,device:THREE.Group,screen:
     end=hall.getBoundingClientRect().top+scrollY;
     start=end-innerHeight*(LAPTOP_SCROLL_VH+1);
   };
-  const progress=()=>Math.max(0,Math.min(1,(scrollY-start)/Math.max(1,end-start)));
+  const progress=()=>!journey ? 1 : Math.max(0,Math.min(1,(scrollY-start)/Math.max(1,end-start)));
   const keepSourceReady=(ready:boolean)=>{
     if(!journey||ready===(journey.dataset.screenProjected==='true'))return;
     if(ready)journey.dataset.screenProjected='true';else delete journey.dataset.screenProjected;
@@ -53,7 +53,7 @@ export function createLaptopTransfer(hall:HTMLElement,device:THREE.Group,screen:
   return {
     measure,progress,reset:()=>{if(projected)reset();},
     update(camera:THREE.PerspectiveCamera,p:number,width:number,height:number,showLandedScreen:boolean){
-      if(!page?.isConnected)page=journey?.querySelector<HTMLElement>('[data-laptop-source="unlock-chapter"]');
+      if(!page?.isConnected)page=journey?.querySelector<HTMLElement>('[data-laptop-source]');
       const changed=Math.abs(p-previous)>.00001;previous=p;
       const active=p>0&&p<1;
       if(!page||!journey||journey.classList.contains('jny-static')||!(active||p>=1&&showLandedScreen)){
