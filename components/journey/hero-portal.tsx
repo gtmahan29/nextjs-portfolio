@@ -115,7 +115,7 @@ export default function HeroPortal() {
     const el = host.current, hero = section.current;
     if (!el || !hero) return;
     let controller: AbortController | undefined;
-    const usePreview = async (signal: AbortSignal) => {
+    const showPreview = async (signal: AbortSignal) => {
       // A failed context or asset can still show the complete authored preview.
       await el.querySelector("img")?.decode().catch(() => {});
       if (signal.aborted) return;
@@ -130,7 +130,7 @@ export default function HeroPortal() {
       const failed = (error: unknown) => {
         if (signal.aborted) return;
         console.warn("Start scene unavailable", error);
-        void usePreview(signal);
+        void showPreview(signal);
       };
       import("./holographic-start-scene").then(({mountStartScene}) => {
         signal.throwIfAborted();
@@ -146,7 +146,7 @@ export default function HeroPortal() {
       if (!(event.target instanceof HTMLCanvasElement) || event.target.parentElement !== el || !controller) return;
       setReady(false);
       const run = controller;
-      void usePreview(run.signal).finally(() => {
+      void showPreview(run.signal).finally(() => {
         if (controller === run) run.abort();
       });
     };
