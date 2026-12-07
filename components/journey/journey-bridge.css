@@ -461,6 +461,47 @@ html:not([data-legacy-intro="true"]) .jny-entry {
   color: #132034;
 }
 
+/* Beat 1 Stage 01 Readiness Strip (hidden on desktop where 2-col layout is already balanced; anchors mobile Beat 1) */
+.jb-lens-meta {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: clamp(44px, 10svh, 96px);
+  z-index: 4;
+  translate: -50% 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(19, 32, 52, 0.06),
+    0 18px 36px -18px rgba(19, 32, 80, 0.34);
+  transform-origin: 50% 50%;
+  transform: scale(max(0, calc(var(--e, 0) - var(--x, 0))));
+  pointer-events: none;
+  white-space: nowrap;
+}
+.jb-lm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f4f7fb;
+  font-size: 12px;
+  font-weight: 600;
+  color: #132034;
+}
+.jb-lm-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f0a500;
+}
+
 /* ---------- Mobile Polish (<= 859px) ---------- */
 @media (max-width: 859px) {
   .jb-grid {
@@ -468,6 +509,15 @@ html:not([data-legacy-intro="true"]) .jny-entry {
     align-content: start;
     gap: 16px;
     padding: 80px 18px 24px;
+  }
+  .jb[data-bridge-beat="1"] .jb-copy {
+    padding-top: clamp(18px, 4svh, 36px);
+    text-align: center;
+  }
+  .jb[data-bridge-beat="1"] .jb-lede {
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 30ch;
   }
   .jny-root .jb-title { font-size: clamp(34px, 10vw, 48px); }
   .jb-lede { margin-top: 8px; font-size: 14px; }
@@ -481,9 +531,10 @@ html:not([data-legacy-intro="true"]) .jny-entry {
   .jb-insp-deliv { text-align: left; margin-bottom: 0.45em; }
   .jb-checks { padding-top: 0.45em; gap: 0.3em; }
   .jb-pipe-tag { display: none; }
-  .jb-lens { width: 92px; height: 92px; margin: -46px 0 0 -46px; }
-  .jb-lens-core { width: 92px; height: 92px; }
-  .jb-lens-svg { width: 52px; height: 52px; }
+  .jb-lens { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+  .jb-lens-core { width: 112px; height: 112px; }
+  .jb-lens-svg { width: 64px; height: 64px; }
+  .jb-lens-meta { display: inline-flex; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -419,9 +419,9 @@ export default function JourneyBridge() {
         });
 
         // ---- Render Beat 1 Optical Lens & Beat 2 Cinema Aperture Iris Over Station 01's 3D Golden Cube ----
-        // Station 01's 3D golden cube sits at (61%, 52%) on desktop and (50%, 40%) on mobile.
+        // Desktop aligns over Station 01's cube (61%, 52%); mobile sits balanced in mid-canvas (50%, 54%) with zero copy overlap.
         const cx = W * (mobile ? 0.5 : 0.61);
-        const cy = H * (mobile ? 0.40 : 0.52);
+        const cy = H * (mobile ? 0.54 : 0.52);
 
         const ls = Math.max(0, popped(lensS.v, 2.2));
         lens.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0) scale(${ls.toFixed(4)})`;
@@ -640,7 +640,7 @@ export default function JourneyBridge() {
           </div>
         </div>
 
-        {/* Beat 1 Golden Optical Aperture Lens (Aligned directly over Station 01's 3D Golden Cube) */}
+        {/* Beat 1 Golden Optical Aperture Lens (Aligned over Station 01's Cube) */}
         <div className="jb-lens" aria-hidden="true">
           <span className="jb-lens-ring" />
           <span className="jb-lens-core">
@@ -649,6 +649,13 @@ export default function JourneyBridge() {
             </svg>
             <b>01</b>
           </span>
+        </div>
+
+        {/* Beat 1 Compact Readiness Pill Strip (anchors lower mobile composition cleanly) */}
+        <div className="jb-lens-meta pop" {...pop(1, 240, 1)} aria-hidden="true">
+          <span className="jb-lm-chip"><i />Brief</span>
+          <span className="jb-lm-chip"><i />Fixed scope</span>
+          <span className="jb-lm-chip"><i />First plan</span>
         </div>
       </div>
     </section>
