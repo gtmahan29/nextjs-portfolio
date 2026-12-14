@@ -9,23 +9,22 @@ import { CASE_PROJECTS } from "@/components/journey/project-case-data";
 import { Rise, Words, pop } from "@/components/journey/staged-words";
 import AboutMotion from "./about-motion";
 import StackWorld from "./stack-world";
+import Approach from "./approach";
 import SkillChapters from "./skill-chapters";
-import { EDUCATION, PATH, PRINCIPLES } from "./content";
+import { EDUCATION, PATH } from "./content";
 import "./about.css";
 
 /*
   About — "One person, every layer."
   The hero is the stack as a small town (stack-world.tsx): five stations, Design, Frontend,
   Backend, Data and Delivery, with a request riding a rail through each and one person walking
-  it there. Everything clickable opens a note. Below it, the CV's skills run as seven pinned
-  chapters whose shapes morph from one figure into the next (skill-chapters.tsx). Then why
-  one person, the path (from the CV), the work and the invitation.
+  it there. Everything clickable opens a note. The CV's skills run as seven pinned
+  chapters whose shapes morph from one figure into the next (skill-chapters.tsx). Then a three-beat
+  approach, the path (from the CV), the work and the invitation.
 
-MOTION SCORE — sections that stage on entering (about-motion.tsx; the hero has its own scores)
+MOTION SCORE — sections that stage on entering (about-motion.tsx; the hero and approach have their own scores)
 | Section    | Element                 | Pattern | Goal                               | Delay (s)            | Sound            |
 |------------|-------------------------|---------|------------------------------------|----------------------|------------------|
-| Statement  | statement words         | P1      | rise                               | .08 + .04/word       | –                |
-| Statement  | terms                   | P2      | rise, in order                     | .9 + .09 each        | –                |
 | Path       | heading                 | P1      | rise                               | .06 + .055/word      | –                |
 | Path       | the line                | P4      | draws from the left                | .2                   | –                |
 | Path       | stops                   | P3      | pop, in order                      | .35 + .12 each       | –                |
@@ -76,25 +75,7 @@ export default function AboutPage() {
         {/* ---------------- What I work with: the CV's skills, one pinned chapter each ---------------- */}
         <SkillChapters />
 
-        {/* ---------------- Statement ---------------- */}
-        <section className="ab-manifesto" id="manifesto" data-stage aria-labelledby="ab-manifesto-h">
-          <div className="ab-wrap">
-            <h2 id="ab-manifesto-h" className="ab-statement" aria-label="Most products pass through a chain of people. Yours can be built by one, who designs the screen, writes the code behind it and stays to keep it running.">
-              <span aria-hidden="true">
-                <Words text="Most products pass through a chain of people." beat={0} start={80} step={40} />{" "}
-                <span className="ab-dim"><Words text="Yours can be built by one, who designs the screen, writes the code behind it and stays to keep it running." beat={0} start={480} step={35} /></span>
-              </span>
-            </h2>
-            <dl className="ab-terms">
-              {PRINCIPLES.map((p, i) => (
-                <div key={p.title}>
-                  <dt><Rise beat={0} start={900 + i * 90}>{p.title}</Rise></dt>
-                  <dd><Rise beat={0} start={960 + i * 90}>{p.copy}</Rise></dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
+        <Approach />
 
         {/* ---------------- Path ---------------- */}
         <section className="ab-path" id="path" data-stage aria-labelledby="ab-path-h">

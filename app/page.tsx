@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import localFont from "next/font/local";
 import "./journey/journey.css";
 import "@/components/journey/closing.css";
+import WhoWeAre from "@/components/journey/who-we-are";
 import ProcessJourney from "@/components/journey/process-journey";
 import HeroPortal from "@/components/journey/hero-portal";
 import JourneyBridge from "@/components/journey/journey-bridge";
@@ -44,6 +45,7 @@ export default function HomePage() {
         <HeroPortal />
         <JourneyBridge />
         <ProcessJourney />
+        <WhoWeAre />
         <ClosingChapters />
       </main>
       <JourneyFooter />

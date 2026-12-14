@@ -1,0 +1,66 @@
+.portrait {
+  background: radial-gradient(ellipse at 68% 50%, #ffdf51, #ffcb12 76%);
+  overflow: hidden;
+}
+.portrait-layout {
+  display: grid;
+  grid-template-columns: 41% 59%;
+  align-items: center;
+  min-height: clamp(640px, 94svh, 960px);
+}
+.portrait-copy { padding: 104px 0 80px; position: relative; z-index: 1; }
+.portrait-copy .ab-h2 { font-size: clamp(58px, 6.7vw, 110px); line-height: .9; letter-spacing: -.025em; }
+.portrait-copy p { margin: 28px 0 0; max-width: 24em; font-size: clamp(17px, 1.32vw, 21px); line-height: 1.54; text-wrap: pretty; }
+.portrait-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.portrait-actions[hidden], .portrait-moves[hidden] { visibility: hidden; }
+.portrait-actions .ab-btn { padding: 0 21px; height: 50px; gap: 10px; font-size: 15px; }
+.portrait-actions svg, .portrait-hint svg { width: 19px; height: 19px; }
+.portrait-wind, .portrait-glasses { color: var(--ink); background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.portrait-actions .portrait-glasses { width: 50px; padding: 0; justify-content: center; }
+.portrait-actions .portrait-glasses svg { width: 23px; height: 23px; }
+.portrait-actions [aria-pressed=true] { color: white; background: var(--ink); box-shadow: none; }
+.portrait-stage { position: relative; align-self: stretch; margin-right: calc(-1 * var(--pad)); }
+.portrait-stage[data-ready=false] { background: url("/models/mahan/portrait.webp") center bottom / contain no-repeat; }
+.portrait-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.portrait-stage canvas:active { cursor: grabbing; }
+.portrait-stage canvas:focus-visible { outline-offset: -6px; }
+.portrait-hint {
+  position: absolute; margin-top: 18px; display: flex; align-items: center;
+  font-weight: 500; font-size: 14px; white-space: pre; color: #55420f;
+}
+.portrait-hint svg { margin-right: 8px; }
+@media (min-width: 851px) and (max-width: 1000px) {
+  .portrait-actions { gap: 8px; }
+  .portrait-actions .ab-btn:not(.portrait-glasses) { padding-inline: 12px; }
+}
+@media (max-width: 850px) {
+  .portrait-layout { grid-template-columns: 100%; min-height: auto; }
+  .portrait-copy { padding: 92px 0 12px; }
+  .portrait-copy .ab-h2 { font-size: clamp(44px, 10.6vw, 76px); }
+  .portrait-copy br { display: none; }
+  .portrait-copy p { max-width: 34em; margin-top: 18px; }
+  .portrait-actions { margin-top: 22px; gap: 9px; }
+  .portrait-actions .ab-btn { height: 44px; padding: 0 15px; font-size: 14px; }
+  .portrait-stage { margin-inline: calc(-1 * var(--pad)); height: min(112vw, 640px); }
+  .portrait-actions .portrait-glasses { width: 44px; }
+  .portrait-hint { position: static; margin-top: 14px; font-size: 13px; }
+}
+@media (max-width: 388px) {
+  .portrait-actions .portrait-wind { width: 44px; gap: 0; font-size: 0; padding: 0; justify-content: center; }
+}
+.portrait-moves {
+  display: inline-flex; gap: 2px; padding: 4px; margin-top: 16px;
+  border: 1px solid #37290055; border-radius: 30px;
+}
+.portrait-moves button {
+  background: transparent; border: 0; color: var(--ink); cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; height: 38px;
+  padding-inline: clamp(10px, 1.3vw, 22px); border-radius: 24px;
+}
+.portrait-moves button:hover:enabled { background: #ffffff55; }
+.portrait-moves button[aria-pressed=true],
+.portrait-moves button[aria-pressed=true]:hover { color: white; background: var(--ink); }
+.portrait button:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .portrait-moves, .portrait-wind, .portrait-hint span { display: none; }
+}

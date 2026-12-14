@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SPRING_PEAK } from "@/components/journey/motion-curve";
 import { play, type Sfx } from "@/components/journey/sfx";
-import { CREAM, HUE, Kit, SKIN, STATION_IDS, StationId, Spring, WHITE, createInk, group, part, popped, spring } from "./kit";
+import { CREAM, HUE, Kit, STATION_IDS, StationId, Spring, WHITE, createInk, group, part, popped, spring } from "./kit";
+import { loadAvatar } from "../portrait-scene";
 import { DOCK, Station, buildStations, type Prop } from "./stations";
 
 /*
@@ -24,7 +25,7 @@ Trigger: enters when the canvas is visible; then input (hover, click, drag) and 
 | hover prop            | the prop                     | P17     | lifts .08                                    | 0                      | –                     |
 | select station        | camera                       | P12     | target to the station, zoom 1.9 (hub 1.7)    | 0                      | ui_pop @ PEAK         |
 | select station        | other districts              | –       | dim .7                                       | 0                      | –                     |
-| select station        | figure                       | P16     | walks there (2.7 u/s leader, spring follow)  | 0                      | –                     |
+| select station        | figure                       | P16     | walks, runs across long arcs, brakes at the dock  | 0                      | –                     |
 | drag                  | world yaw                    | 1:1     | follows the pointer; release projects        | –                      | ui_click_data @ catch |
 |                       |                              |         | momentum, snaps to the nearest quarter turn  |                        |                       |
 |                       |                              |         | (±90° at most; rubber-bands past it)         |                        |                       |
@@ -56,20 +57,13 @@ const YAW_MIN = HOME_YAW - Math.PI / 2, YAW_MAX = HOME_YAW + Math.PI / 2;
 const RAIL_R = 3.25, RAIL_Y = 0.42, WALK_R = 3.62;
 
 export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, noteEl: HTMLElement, events: WorldEvents, opts: { freeLeft: () => number }): World {
-  const coarse = matchMedia("(pointer: coarse)").matches;
   let renderer: THREE.WebGLRenderer;
   try {
-    // Phones share GPU memory with the page: ask for the default GPU, not the fast one.
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: coarse ? "default" : "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "low-power" });
   } catch {
     events.onFail();
     return { select() {}, show() {}, closeNote() {}, send() {}, dispose() {} };
   }
-  // Desktop renders at least 1.5× and lets the browser downsample: the ink lines stay smooth on 1× screens.
-  // Phones: this is the page's only scene, so it can afford a sharp canvas; low-memory devices stop at 2×.
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  const dpr = coarse ? Math.min(window.devicePixelRatio || 1, memory <= 4 ? 2 : 2.5) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
-  renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -84,7 +78,6 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   const kit = new Kit();
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 18, 72);
-  // The ink pass keeps a multisampled half-float copy of the frame (four samples everywhere).
   const ink = createInk(renderer, 4);
 
   // Light: a warm key from the back left (tops lit, left faces mid, right faces in shade),
@@ -193,24 +186,28 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   /* ---------- the figure: one person, walking to every layer ---------- */
   const figure = group(world, 0, 0, 0);
   const fig = group(figure);
-  fig.scale.setScalar(1.5);
-  const pants = kit.mat("#26304f", "base"), hoodie = kit.mat("#2433e6", "base");
-  const legs = [-1, 1].map(s => {
-    const hip = group(fig, s * 0.07, 0.27, 0);
-    part(hip, kit.capsule(0.055, 0.15), pants, 0, -0.13, 0);
-    return hip;
-  });
-  const torso = group(fig, 0, 0, 0);
-  part(torso, kit.capsule(0.14, 0.18), hoodie, 0, 0.45, 0);
-  const arms = [-1, 1].map(s => {
-    const sh = group(torso, s * 0.19, 0.56, 0);
-    part(sh, kit.capsule(0.042, 0.16), hoodie, 0, -0.12, 0);
-    part(sh, kit.sphere(0.045, 12), kit.mat(SKIN, "base"), 0, -0.25, 0, false);
-    return sh;
-  });
-  part(torso, kit.sphere(0.13, 22), kit.mat(SKIN, "base"), 0, 0.76, 0);
-  const hair = part(torso, kit.sphere(0.137, 22), kit.mat("#1c2033", "base"), 0, 0.8, -0.025);
-  hair.scale.set(1, 0.72, 1);
+  const scale = .145;
+  fig.scale.setScalar(scale);
+  const controller = new AbortController();
+  let avatar: Awaited<ReturnType<typeof loadAvatar>>;
+  const travel = { speed: 0, wave: 0 };
+  const greeting = spring(0);
+  // One hit volume avoids raycasting the animated hair and skinned garment.
+  const actorHit = new THREE.Mesh(kit.capsule(.29, 1.36), kit.flat(WHITE, "base"));
+  actorHit.position.y = .98;
+  actorHit.visible = false;
+  figure.add(actorHit);
+  loadAvatar(controller.signal).then(actor => {
+    if (!actor) return;
+    if (disposed) return actor.dispose();
+    avatar = actor;
+    actor.hair.geometry.instanceCount = 8;
+    actor.model.traverse(o => {
+      if (o instanceof THREE.Mesh && !o.material.transparent && !o.material.isShaderMaterial) o.castShadow = true;
+    });
+    fig.add(actor.model);
+    wakeUp();
+  }).catch(() => { if (!controller.signal.aborted) events.onFail(); });
   let waveAt = -9;
   const hop = spring(0);
   const you: Prop = { id: "you", object: figure, hover: spring(0), act: () => { waveAt = clock; hop.kick(3.2); sound("ui_pop", SPRING_PEAK); } };
@@ -237,9 +234,9 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   const helper: Prop = { id: "drone", object: drone, hover: spring(0), act: () => { dTurns++; sound("ui_pop", SPRING_PEAK); } };
   drone.userData.prop = helper;
 
-  const lead = { a: DOCK.design, r: WALK_R };
-  const fa = spring(DOCK.design), fr = spring(WALK_R), face = spring(0), figPop = spring(0);
-  let walkPhase = 0;
+  // Approach Design along the visible side of the loop, clear of the rocket.
+  const lead = { a: DOCK.design - .91, r: WALK_R };
+  const fa = spring(lead.a), fr = spring(WALK_R), face = spring(0), figPop = spring(0);
 
   /* ---------- intro: props pop up in a ripple from the hub ---------- */
   type Pop = { obj: THREE.Object3D; base: THREE.Vector3; delay: number; s: Spring };
@@ -261,7 +258,7 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   let W = 1, H = 1, pillAt = "";
 
   const allProps: Prop[] = [...stations.flatMap(st => st.props), you, helper];
-  const pickables = [...stations.flatMap(st => [...st.hits, ...st.props.map(p => p.object)]), figure, drone];
+  const pickables = [...stations.flatMap(st => [...st.hits, ...st.props.map(p => p.object)]), actorHit, drone];
   const stationOf = (p: Prop) => (find(p.object, "station") as StationId | null);
 
   /* ---------- notes: a card anchored above the thing that was clicked ---------- */
@@ -328,9 +325,18 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
 
   /* ---------- frame ---------- */
   const v3 = new THREE.Vector3();
+  // Keep the ambient tour at 30 fps even on high-refresh screens. Use real
+  // elapsed time for the rig and springs and catch up without replaying frames.
+  let due = 0;
   function frame(now: number) {
     raf = 0;
-    if (disposed) return;
+    if (disposed || !visible || document.hidden) return;
+    if (now + .5 < due) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    const interval = 1000 / (drag.active ? 60 : 30);
+    due = (due && now - due < interval ? due : now) + interval;
     const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
     last = now; clock += dt;
     const s = still();
@@ -395,38 +401,37 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
     const dr = target.r - lead.r;
     const arc = da * Math.max(1.4, lead.r);
     const dist = Math.hypot(arc, dr);
-    const stepLen = Math.min(dist, (s ? 99 : 2.7) * dt);
+    const pace = .74 + 1.76*THREE.MathUtils.smoothstep(dist, .16, 1.02);
+    const stepLen = s ? dist : since < 1.25 || !avatar ? 0 : Math.min(dist, pace * dt);
     if (dist > 1e-4) { lead.a += (da / dist) * stepLen; lead.r += (dr / dist) * stepLen; }
     // Unwrap so the spring never takes the long way round.
     const aGoal = fa.value + Math.atan2(Math.sin(lead.a - fa.value), Math.cos(lead.a - fa.value));
     if (s) { fa.snap(aGoal); fr.snap(lead.r); } else { fa.step(aGoal, dt); fr.step(lead.r, dt); }
-    figPop.step(since > 1.1 || s ? 1 : 0, dt);
+    if (s) figPop.snap(1); else figPop.step(since > 1.1 ? 1 : 0, dt);
     const px = Math.cos(fa.value) * fr.value, pz = Math.sin(fa.value) * fr.value;
     const vx = -Math.sin(fa.value) * fa.velocity * fr.value + Math.cos(fa.value) * fr.velocity;
     const vz = Math.cos(fa.value) * fa.velocity * fr.value + Math.sin(fa.value) * fr.velocity;
     const speed = Math.hypot(vx, vz);
-    const walking = Math.min(1, speed / 1.2);
-    walkPhase += dt * (4 + speed * 4.5);
-    // Facing: along the walk; at rest, toward the work (out to the props, or in to the rocket).
-    const restFace = Math.PI / 2 - target.a + (target === delivery.spot ? Math.PI : 0);
-    const faceGoal = speed > 0.25 ? Math.atan2(vx, vz) : restFace;
+    const faceGoal = speed > .2 && clock-waveAt > 1.25 ? Math.atan2(vx,vz) : yaw.value;
     const fGoal = face.value + Math.atan2(Math.sin(faceGoal - face.value), Math.cos(faceGoal - face.value));
     if (s) face.snap(fGoal); else face.step(fGoal, dt);
     const ground = fr.value < 1.95 ? 0.32 : fr.value < 3.0 || fr.value > 3.98 ? 0 : 0.1;
-    figure.position.set(px, ground + Math.abs(Math.sin(walkPhase)) * 0.05 * walking, pz);
+    figure.position.set(px, ground, pz);
     figure.rotation.y = face.value;
     figure.scale.setScalar(Math.max(0.0001, popped(figPop.value)));
     figure.visible = figPop.value > 0.002;
-    legs[0].rotation.x = Math.sin(walkPhase) * 0.7 * walking;
-    legs[1].rotation.x = -Math.sin(walkPhase) * 0.7 * walking;
-    arms[0].rotation.x = -Math.sin(walkPhase) * 0.6 * walking;
-    arms[1].rotation.x = Math.sin(walkPhase) * 0.6 * walking + (walking < 0.2 && !s ? Math.max(0, Math.sin(clock * 3)) * -0.5 : 0);
-    torso.rotation.x = walking * 0.08;
-    // A click: a little hop and a wave.
     hop.step(0, dt);
-    fig.position.y = Math.max(0, hop.value) * 0.12;
-    const waving = clock - waveAt < 1.3 && !s;
-    if (waving) { arms[0].rotation.z = -2.5 + Math.sin((clock - waveAt) * 14) * 0.35; arms[0].rotation.x = 0; } else arms[0].rotation.z = 0;
+    fig.position.y = s ? 0 : Math.max(0, hop.value) * .12;
+    if (avatar && figure.visible) {
+      if (s) greeting.snap(0);
+      else greeting.step(clock - waveAt < 1.35 ? 1 : 0, dt);
+      travel.speed = s ? 0 : speed/scale;
+      travel.wave = greeting.value;
+      const pose = avatar.rig.pose(s ? 0 : dt, 0, travel);
+      avatar.head.rotation.set(pose.nod-.16, pose.turn, pose.tilt);
+      avatar.eyes.update(clock, dt, 0, 0, false, s);
+      avatar.hair.update(s ? 0 : clock);
+    }
 
     // The helper drone keeps station beside the figure's shoulder and bobs; a click spins it round.
     const side = face.value + Math.PI / 2;
@@ -444,7 +449,7 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
 
     // Label pill follows the hovered station on screen.
     const showPill = !!((hoverStation || hoverProp) && pointerIn && !drag.active);
-    pillS.step(showPill ? 1 : 0, dt);
+    if (s) pillS.snap(showPill ? 1 : 0); else pillS.step(showPill ? 1 : 0, dt);
     if (hoverStation || hoverProp) {
       if (hoverStation) v3.copy(byId[hoverStation].anchor);
       else { hoverProp!.object.getWorldPosition(v3); v3.y += 1.45; }
@@ -469,7 +474,7 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
     if (!noteProp && noteS.value <= 0.002) noteShown = null;
 
     ink.render(renderer, scene, camera);
-    if (visible && !document.hidden) raf = requestAnimationFrame(frame);
+    if (!s) raf = requestAnimationFrame(frame);
   }
 
   function placeCamera() {
@@ -491,6 +496,12 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   function resize() {
     const r = canvas.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
+    // Supersample the fine ink outlines on 1x displays.
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+    const dpr = matchMedia("(pointer: coarse)").matches
+      ? Math.min(devicePixelRatio, memory <= 4 ? 2 : 2.5)
+      : Math.min(2, Math.max(1.5, devicePixelRatio));
+    renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
     ink.resize(W, H, dpr);
     freeLeft = opts.freeLeft();
@@ -506,7 +517,7 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   }
   function hitAt(): { station: StationId | null; prop: Prop | null } {
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(pickables, true).find(h => h.object.visible);
+    const hit = ray.intersectObjects(pickables, true).find(h => h.object === actorHit ? figure.visible && !!avatar : h.object.visible);
     if (!hit) return { station: null, prop: null };
     return { station: find(hit.object, "station") as StationId | null, prop: find(hit.object, "prop") as Prop | null };
   }
@@ -597,8 +608,8 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
   }
 
   /* ---------- lifecycle ---------- */
-  function wakeUp() { if (!raf && visible && !document.hidden && !disposed) { last = 0; raf = requestAnimationFrame(frame); } }
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; wakeUp(); }, { threshold: 0 });
+  function wakeUp() { if (!raf && visible && !document.hidden && !disposed) { due = last = 0; raf = requestAnimationFrame(frame); } }
+  const io = new IntersectionObserver(([e]) => { visible = e.intersectionRatio >= .08; wakeUp(); }, { threshold: .08 });
   io.observe(canvas);
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
@@ -618,6 +629,8 @@ export function createStackWorld(canvas: HTMLCanvasElement, pill: HTMLElement, n
     send() { if (selected) select(null, true); restartAt = clock; tourK = 0; arrived = -1; wakeUp(); },
     dispose() {
       disposed = true;
+      controller.abort();
+      avatar?.dispose();
       cancelAnimationFrame(raf);
       io.disconnect(); ro.disconnect();
       document.removeEventListener("visibilitychange", onVis);

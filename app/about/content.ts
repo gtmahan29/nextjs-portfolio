@@ -149,10 +149,3 @@ export const EDUCATION = [
   { degree: "Master of Business Administration", school: "Azad University" },
   { degree: "Bachelor of Electrical Engineering", school: "Guilan University" },
 ];
-
-export const PRINCIPLES = [
-  { title: "You talk to the person doing the work.", copy: "No account managers, no handoffs between a designer and a developer. Questions get answered by the one who writes the code." },
-  { title: "You own what you pay for.", copy: "Code, designs and accounts are built in your name and your repositories, so you can take them anywhere, any time." },
-  { title: "Built to keep working.", copy: "Fast pages, tested flows, and a structure that still makes sense when your traffic or your team grows." },
-  { title: "Handed over, not handed off.", copy: "Documentation and a walkthrough, so your team or the next developer can carry on without guessing." },
-];

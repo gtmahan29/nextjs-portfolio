@@ -21,7 +21,7 @@ gsap.registerPlugin(ScrollTrigger);
   shows a few accurate pieces of real interface (skill-figures.tsx) in three panels. The panels
   are the same three surfaces all the way through: between chapters they morph from one
   layout into the next while their contents swap, and the wires between them are measured
-  from the real elements every frame, so they always land exactly on their ports.
+  from the real elements as the layout changes, so they always land exactly on their ports.
 
 MOTION SCORE — skill chapters
 Trigger: scroll-pinned beats (GSAP ScrollTrigger reads the progress; it only picks the beat).
@@ -72,7 +72,10 @@ export default function SkillChapters() {
     const K = CHAPTERS.length;
 
     const frames = panels.map(() => ({ x: createSpring(0), y: createSpring(0), w: createSpring(0), h: createSpring(0), s: createSpring(0), placed: false }));
-    const wires = paths.map(() => ({ p: createSpring(0), ids: null as [string, string] | null }));
+    const anchors = new Map(Array.from(fig.querySelectorAll<HTMLElement>("[data-a]"), node => [node.dataset.a!, node]));
+    const wires = paths.map(() => ({
+      p: createSpring(0), ids: null as [string, string] | null, curve: "", length: 0, drawn: 0,
+    }));
     let progress = 0, beat = BEFORE, changedAt = 0, clock = 0, W = 600, H = 540, lastStep = "";
     let raf = 0, last = 0, visible = false, jumpUntil = 0;
     const governor = createBeatGovernor({ last: K - 1 });
@@ -84,7 +87,8 @@ export default function SkillChapters() {
       onRefresh: self => { progress = self.progress; },
     });
 
-    const measure = () => { W = fig.clientWidth; H = fig.clientHeight; };
+    let layoutDirty = true, copyMoving = true;
+    const measure = () => { W = fig.clientWidth; H = fig.clientHeight; layoutDirty = true; };
     /**
      * Where a wire attaches: the edges of the panel the element sits in, at the element's own
      * height (or across, at its own x), so ports sit exactly on the card's edge, level with
@@ -132,38 +136,53 @@ export default function SkillChapters() {
       });
     };
 
+    // Keep the chapter transition smooth, then halve the update rate for
+    // the small travelling dots. High-refresh displays use the same budget.
+    let due = 0;
     const frame = (now: number) => {
       raf = 0;
+      if (!visible || document.hidden) return;
+      if (now + .5 < due && !reduce.matches) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      const interval = 1000 / (layoutDirty || copyMoving ? 60 : 30);
+      due = (now - due < interval ? due : now) + interval;
       const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
       last = now; clock += dt;
       const still = reduce.matches;
-      const top = el.getBoundingClientRect().top;
+      const { top, bottom } = el.getBoundingClientRect();
       const picked = top > innerHeight * 0.5 ? BEFORE : Math.min(K - 1, Math.floor(progress * K + 1e-4));
       // A fast flick plays the chapters it skipped, in order, while the stage is still pinned.
-      const pinned = top <= 1 && el.getBoundingClientRect().bottom >= innerHeight - 1;
+      const pinned = top <= 1 && bottom >= innerHeight - 1;
       const next = governor.step(picked, dt, pinned && now > jumpUntil, still);
       if (next !== beat) {
         const forward = next > beat;
         beat = next; changedAt = clock; lastStep = "";
+        layoutDirty = copyMoving = true;
         el.dataset.chapter = String(beat);
         stage.style.backgroundColor = TINT[Math.max(0, beat)];
         capsule.to(beat === BEFORE ? null : tabs[beat]);
         tabs.forEach((t, i) => t.setAttribute("aria-current", String(i === beat)));
         if (forward && beat !== BEFORE && !still && !document.hidden) play("ui_pop", 0.22 + SPRING_PEAK);
       }
-      motion.update(beat, dt, still);
+      const remeasure = layoutDirty || copyMoving;
+      if (copyMoving) copyMoving = motion.update(beat, dt, still);
+      layoutDirty = false;
       const since = clock - changedAt;
 
       // Frames: each panel morphs to this chapter's rectangle, a little after the one before.
       const fg = beat === BEFORE ? null : FIGURES[beat];
-      frames.forEach((fr, i) => {
+      if (remeasure) frames.forEach((fr, i) => {
         const node = panels[i];
         if (fg && (still || since >= 0.22 + i * 0.08)) {
           const [x, y, w, h] = fg.rects[i];
           if (!fr.placed) { fr.x.snap(x); fr.y.snap(y); fr.w.snap(w); fr.h.snap(h); fr.placed = true; }
           const goals: [ReturnType<typeof createSpring>, number][] = [[fr.x, x], [fr.y, y], [fr.w, w], [fr.h, h], [fr.s, 1]];
-          goals.forEach(([s, g]) => { if (still) s.snap(g); else s.step(g, dt); });
-        } else if (!fg) { if (still) fr.s.snap(0); else fr.s.step(0, dt); }
+          goals.forEach(([s, g]) => { if (still) s.snap(g); else if (s.step(g, dt)) layoutDirty = true; });
+        } else if (!fg) {
+          if (still) fr.s.snap(0); else if (fr.s.step(0, dt)) layoutDirty = true;
+        } else layoutDirty = true;
         const pw = Math.max(0, fr.w.value) * W, ph = Math.max(0, fr.h.value) * H;
         node.style.width = `${pw.toFixed(1)}px`;
         node.style.height = `${ph.toFixed(1)}px`;
@@ -186,39 +205,58 @@ export default function SkillChapters() {
           if (still) w.p.snap(goal); else w.p.step(goal, dt);
         }
         const path = paths[i], bead = beads[i];
-        const a = w.ids ? el.querySelector(`[data-a="${w.ids[0]}"]`) : null;
-        const b = w.ids ? el.querySelector(`[data-a="${w.ids[1]}"]`) : null;
         const pv = clamp(w.p.value);
-        if (!a || !b || pv < 0.002) {
-          path.setAttribute("d", "M0 0"); bead.setAttribute("r", "0");
-          ports[i * 2].setAttribute("r", "0"); ports[i * 2 + 1].setAttribute("r", "0");
+        if (!w.ids || pv < .002) {
+          if (w.curve) {
+            path.setAttribute("d", "M0 0"); bead.setAttribute("r", "0");
+            ports[i * 2].setAttribute("r", "0"); ports[i * 2 + 1].setAttribute("r", "0");
+            w.curve = ""; w.drawn = 0;
+          }
           return;
         }
-        const r = route(box(a), box(b));
-        path.setAttribute("d", r.d);
-        const len = path.getTotalLength();
-        path.style.strokeDasharray = `${len.toFixed(1)} ${len.toFixed(1)}`;
-        path.style.strokeDashoffset = (len * (1 - pv)).toFixed(1);
-        ports[i * 2].setAttribute("cx", r.a[0].toFixed(1)); ports[i * 2].setAttribute("cy", r.a[1].toFixed(1));
-        ports[i * 2].setAttribute("r", (3.5 * clamp(pv * 4)).toFixed(2));
-        ports[i * 2 + 1].setAttribute("cx", r.b[0].toFixed(1)); ports[i * 2 + 1].setAttribute("cy", r.b[1].toFixed(1));
-        ports[i * 2 + 1].setAttribute("r", (3.5 * clamp((pv - 0.9) * 10)).toFixed(2));
-        // A bead rides the finished wire: the request, the data, the deploy, travelling.
-        const u = still ? 0.5 : (clock * 0.42 + i * 0.5) % 1;
-        const pt = path.getPointAtLength(len * u);
-        bead.setAttribute("cx", pt.x.toFixed(1)); bead.setAttribute("cy", pt.y.toFixed(1));
-        bead.setAttribute("r", pv > 0.98 ? "4.5" : "0");
+        // Once the panels settle only the bead moves. In particular don't
+        // invalidate SVG layout by writing the same path before reading it.
+        if (remeasure || !w.curve || !same) {
+          const a = anchors.get(w.ids[0]), b = anchors.get(w.ids[1]);
+          if (!a || !b) return;
+          const r = route(box(a), box(b));
+          if (w.curve !== r.d) {
+            w.curve = r.d;
+            path.setAttribute("d", r.d);
+            w.length = path.getTotalLength();
+            ports[i * 2].setAttribute("cx", r.a[0].toFixed(1)); ports[i * 2].setAttribute("cy", r.a[1].toFixed(1));
+            ports[i * 2 + 1].setAttribute("cx", r.b[0].toFixed(1)); ports[i * 2 + 1].setAttribute("cy", r.b[1].toFixed(1));
+          }
+        }
+        if (w.drawn !== pv) {
+          w.drawn = pv;
+          path.style.strokeDashoffset = String(1 - pv);
+          ports[i * 2].setAttribute("r", (3.5 * clamp(pv * 4)).toFixed(2));
+          ports[i * 2 + 1].setAttribute("r", (3.5 * clamp((pv - 0.9) * 10)).toFixed(2));
+          bead.setAttribute("r", pv > .98 ? "4.5" : "0");
+        }
+        if (pv > .98) {
+          const u = still ? .5 : (clock * .42 + i * .5) % 1;
+          const pt = path.getPointAtLength(w.length * u);
+          bead.style.transform = `translate(${pt.x.toFixed(1)}px,${pt.y.toFixed(1)}px)`;
+        }
       });
 
-      if (visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!still && (beat !== BEFORE || layoutDirty || copyMoving)) raf = requestAnimationFrame(frame);
     };
-    const wakeUp = () => { if (!raf && visible && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } };
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; wakeUp(); }, { rootMargin: "20% 0px" });
-    io.observe(el);
+    function wakeUp() { if (!raf && visible && !document.hidden) { due = last = 0; raf = requestAnimationFrame(frame); } }
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.intersectionRatio >= .001;
+      wakeUp();
+    }, { threshold: [.001, .5] });
+    io.observe(stage);
     const ro = new ResizeObserver(() => { measure(); wakeUp(); });
     ro.observe(fig);
     measure();
     const onVis = () => wakeUp();
+    const onMotion = () => { layoutDirty = copyMoving = true; wakeUp(); };
+    reduce.addEventListener("change", onMotion);
+    window.addEventListener("scroll", wakeUp, { passive: true });
     document.addEventListener("visibilitychange", onVis);
 
     // The rail jumps to the middle of a chapter's stretch.
@@ -232,6 +270,8 @@ export default function SkillChapters() {
     return () => {
       cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); st.kill();
       document.removeEventListener("visibilitychange", onVis);
+      reduce.removeEventListener("change", onMotion);
+      window.removeEventListener("scroll", wakeUp);
       tabs.forEach(t => t.removeEventListener("click", onTab));
       motion.dispose(); capsule.dispose();
     };
@@ -260,7 +300,7 @@ export default function SkillChapters() {
           </div>
           <div className="sc-fig" aria-hidden="true">
             <svg className="sc-wires">
-              {[0, 1].map(i => <path key={i} className="sc-wire" d="M0 0" />)}
+              {[0, 1].map(i => <path key={i} className="sc-wire" d="M0 0" pathLength={1} strokeDasharray="1 1" />)}
               {[0, 1, 2, 3].map(i => <circle key={i} className="sc-port" r="0" />)}
               {[0, 1].map(i => <circle key={i} className="sc-bead" r="0" />)}
             </svg>

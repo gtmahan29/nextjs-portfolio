@@ -133,7 +133,7 @@ export default function StackWorld() {
   return (
     <section ref={root} className="sw" aria-labelledby="ab-name" data-fail={failed || undefined} data-open={selected ? "" : undefined}>
       <div className="sw-stage">
-        <canvas ref={canvas} className="sw-canvas" role="img" aria-label="A small town of the full stack: a design studio, a frontend workshop, a backend server yard, a data store and a launch pad in the middle, with a person walking a request through each of them." />
+        <canvas ref={canvas} className="sw-canvas" role="img" aria-label="A small town of the full stack: a design studio, a frontend workshop, a backend server yard, a data store and a launch pad in the middle, with Mahan walking and running between stations." />
         <span ref={pill} className="sw-pill" aria-hidden="true" style={{ "--c": pillTone } as CSSProperties}>
           <i />{hovered?.label ?? (hoverNote?.layer === "you" ? (hoverNote.id === "you" ? "Mahan" : "Helper") : "")}
           <em>{hoverNote?.action ?? (selected === hover.station ? "You are here" : "Open")}</em>

@@ -86,13 +86,6 @@
 .ab-links a { transition: color .4s var(--ease-spring); }
 .ab-links a:hover { color: var(--ink); }
 
-/* ---------- statement + terms ---------- */
-.ab-manifesto { padding: clamp(110px, 16vh, 180px) 0 clamp(90px, 13vh, 150px); background: var(--paper); }
-.ab-statement { max-width: 22em; margin: 0; font-size: clamp(32px, 4.2vw, 66px); font-weight: 600; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
-.ab-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(36px, 5vh, 56px) clamp(32px, 6vw, 110px); max-width: 1080px; margin: clamp(64px, 10vh, 112px) 0 0; }
-.ab-terms dt { font-size: clamp(19px, 1.6vw, 23px); font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
-.ab-terms dd { max-width: 36em; margin: 10px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); }
-
 /* ---------- path ---------- */
 .ab-path { padding: clamp(110px, 16vh, 180px) 0; background: #e7ebf3; }
 .ab-h2 { margin: 0; font-family: var(--display); font-size: clamp(42px, 5.4vw, 92px); font-weight: 700; line-height: .95; letter-spacing: -.01em; }
@@ -140,7 +133,7 @@
 @media (max-width: 900px) {
   .ab-links { display: none; }
   .ab-nav { gap: 14px; }
-  .ab-terms, .ab-cases { grid-template-columns: minmax(0, 1fr); }
+  .ab-cases { grid-template-columns: minmax(0, 1fr); }
   .ab-steps { grid-template-columns: minmax(0, 1fr); row-gap: 28px; }
   .ab-step { padding: 0 0 0 40px; }
   .ab-foot { flex-direction: column; text-align: center; }
