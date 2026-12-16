@@ -1,3 +1,4 @@
+import { preparePrograms, yieldToMain } from "@/components/journey/scene-loading";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { createBody, type Motion } from "./portrait-motion";
 import { createEyes } from "./portrait-eyes";
@@ -61,7 +62,9 @@ export async function loadAvatar(signal: AbortSignal) {
   if (signal.aborted) return;
   const head = model.getObjectByName("Head")!;
   const eyes = createEyes(head);
+  await yieldToMain();
   growBeard(head);
+  await yieldToMain();
   const sweater = model.getObjectByName("Cashmere") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   sweater.material.onBeforeCompile = shader => {
     shader.vertexShader = "varying vec3 knit;\n" + shader.vertexShader.replace(
@@ -79,7 +82,8 @@ export async function loadAvatar(signal: AbortSignal) {
     sleeve.material = sweater.material;
   }
   const rig = createBody(model, head);
-  const hair = growHair(head);
+  await yieldToMain();
+  const hair = await growHair(head);
   function dispose() {
     model.traverse(obj => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) {
@@ -92,6 +96,7 @@ export async function loadAvatar(signal: AbortSignal) {
     hair.fibres.dispose();
     hair.motion.dispose();
   }
+  if (signal.aborted) { dispose(); return; }
   return { model, head, eyes, hair, rig, dispose };
 }
 
@@ -151,11 +156,12 @@ export async function createPortrait(
     shadow.material.dispose();
     renderer.dispose();
   };
-  if (shot) {
-    // Upload the whole rig before the fall. Otherwise frustum culling defers
+  if (shot || team) {
+    // Upload the whole rig before the fall or team entrance. Otherwise frustum culling defers
     // the hair and face uploads until the head crosses the top of the frame.
     try {
       await renderer.compileAsync(scene, camera);
+      if (team && !signal.aborted) await preparePrograms(renderer, signal);
       if (!signal.aborted) {
         const preview = new THREE.OrthographicCamera(-10, 10, 18, -2, 1, 45);
         preview.position.z = 22;
@@ -180,15 +186,22 @@ export async function createPortrait(
   let lookX = 0, lookY = 0, wind = .085, tracking = false;
   let startY = 0, tapping = false, nextShot = 0;
 
+  let teamScale = 0, teamShift = 0, teamMoving = false;
   function draw(now: number) {
     frame = 0;
     if (!visible || document.hidden || (shot && !shot.enabled)) return;
     const still = reduced.matches;
     // Camera targets arrive on the scroll ticker. Coalesce them into at most
     // 60 WebGL frames per second, always drawing the final spring position.
-    if (shot && !still) {
+    if ((shot || team) && !still) {
+      // Keep the team portrait responsive during zoom and drag. At rest only
+      // subtle breathing and hair motion need to be drawn.
+      const moving = team && (team.scale !== teamScale || team.shift !== teamShift || pointer >= 0 || Math.abs(goal-yaw) > .001);
+      if (moving && !teamMoving) nextShot = now;
       if (now + .5 < nextShot) { wake(); return; }
-      const interval = 1000 / 60;
+      if (team) { teamScale = team.scale; teamShift = team.shift; }
+      const interval = 1000 / (team && !moving ? 30 : 60);
+      teamMoving = !!moving;
       nextShot = (now - nextShot < interval ? nextShot : now) + interval;
     }
     const dt = last ? Math.min((now - last) / 1000, .25) : 0;

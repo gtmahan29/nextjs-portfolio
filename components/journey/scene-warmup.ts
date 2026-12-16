@@ -34,10 +34,13 @@ export async function compileSceneInBatches(renderer:THREE.WebGLRenderer,root:TH
         renderer.setRenderTarget(target);renderer.render(primerScene,primerCamera);
         renderer.setRenderTarget(previousTarget);renderer.shadowMap.needsUpdate=shadows;
       }
-      for(let start=0;start<objects.length;start+=8){
+      // Clipped showroom materials are more expensive to submit. The outdoor
+      // scene can amortize driver polling over a larger group of materials.
+      const batchSize = renderer.localClippingEnabled ? 8 : 24;
+      for(let start=0;start<objects.length;start+=batchSize){
         await yieldToMain(signal);
         const batch=new THREE.Scene();
-        for(const object of objects.slice(start,start+8))batch.add(object.clone(false));
+        for(const object of objects.slice(start,start+batchSize))batch.add(object.clone(false));
         // A live journey keeps drawing while later stations prepare. Never leave
         // its renderer bound to a warmup target across an asynchronous yield.
         await scope.compile(() => {

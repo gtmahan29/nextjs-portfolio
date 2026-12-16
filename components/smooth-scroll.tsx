@@ -14,11 +14,7 @@ export function smoothScrollTo(top: number, immediate = false) {
 
 /** One leg of a played scroll: travel to `top` over `duration` s, then rest `hold` s. */
 export type ScrollLeg = { top: number; duration: number; hold?: number };
-/**
- * Plays the page through a few legs on its own, with the visitor's input locked until the last
- * leg lands (wheel, touch and keys). Each leg travels on the shared spring curve, so the page
- * arrives the way everything else does: a slight overshoot, then caught. Resolves when done.
- */
+/** Play the hero sequence until it finishes or the visitor takes over. */
 export function playScroll(legs: ScrollLeg[]) {
   return new Promise<void>(resolve => {
     window.dispatchEvent(new CustomEvent("smooth-scroll-play", { detail: { legs, done: resolve } }));
@@ -48,7 +44,12 @@ export default function SmoothScroll() {
       },
     });
     const update = () => ScrollTrigger.update();
-    const frame = (time: number) => lenis.raf(time * 1000);
+    // Limit how much wheel inertia can be replayed after a missed frame.
+    let clock = 0;
+    const frame = (time: number, deltaMs: number) => {
+      clock += Math.min(deltaMs, 34);
+      lenis.raf(pathname === "/" ? clock : time * 1000);
+    };
     lenis.on("scroll", update);
     gsap.ticker.add(frame);
     gsap.ticker.lagSmoothing(0);
@@ -60,18 +61,30 @@ export default function SmoothScroll() {
         easing: (t: number) => 1 - Math.pow(1 - t, 3) });
     };
     window.addEventListener("smooth-scroll-to", navigate);
-    // A played sequence owns the page until it lands; the visitor's input is held, not queued.
     let playing = 0;
+    let interrupt: (() => void) | undefined;
+    const takeOver = (event: Event) => {
+      if (event instanceof KeyboardEvent && !["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(event.key)) return;
+      interrupt?.();
+    };
+    const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
+    inputs.forEach(type => window.addEventListener(type, takeOver, { passive:true, capture:true }));
     const play = (event: Event) => {
       const { legs, done } = (event as CustomEvent<{ legs: ScrollLeg[]; done: () => void }>).detail;
+      interrupt?.();
       const run = ++playing;
       lenis.stop();
       document.documentElement.dataset.scrollPlaying = "true";
       const finish = () => {
         if (run !== playing) return;
+        interrupt = undefined;
         lenis.start();
         delete document.documentElement.dataset.scrollPlaying;
         done();
+      };
+      interrupt = () => {
+        finish();
+        playing++; // Invalidate pending hold timers.
       };
       const leg = (i: number) => {
         if (run !== playing) return;
@@ -91,6 +104,8 @@ export default function SmoothScroll() {
     window.addEventListener("smooth-scroll-hold", hold);
     if (document.documentElement.dataset.loading === "true") lenis.stop();
     return () => {
+      inputs.forEach(type => window.removeEventListener(type, takeOver, true));
+      interrupt?.();
       playing++;
       lenis.start();
       delete document.documentElement.dataset.scrollPlaying;

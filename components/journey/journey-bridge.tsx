@@ -238,7 +238,7 @@ export default function JourneyBridge() {
         trigger: el,
         start: "top top",
         end: "bottom bottom",
-        onUpdate: (self) => { rawProgress = self.progress; },
+        onUpdate: (self) => { rawProgress = self.progress; if (rawProgress < BEAT_AT[1]) start(); },
         onRefresh: (self) => { rawProgress = self.progress; },
       });
       rawProgress = st.progress;
@@ -291,7 +291,9 @@ export default function JourneyBridge() {
       ];
 
       const frame = (now: number) => {
-        raf = visible ? requestAnimationFrame(frame) : 0;
+        raf = 0;
+        if (!visible) return;
+        raf = requestAnimationFrame(frame);
         const dt = Math.min(0.25, (now - last) / 1000);
         last = now;
         clock += dt;
@@ -357,7 +359,14 @@ export default function JourneyBridge() {
         lensS.set(beat === 1 ? 1 : 0, beat === 1 ? 0.12 : 0);
         irisR.set(beat === 2 ? 1.15 : 0, beat === 2 ? 0.04 : 0);
 
-        springs.forEach((s) => s.step(dt, reduced));
+        let moving = false;
+        for (const spring of springs) if (spring.step(dt, reduced)) moving = true;
+        // Once the iris clears the stage there is no SVG work left. Scroll
+        // back across the threshold or resize to resume from the settled pose.
+        if (beat === 2 && !moving && irisR.v === 1.15 && rawProgress >= BEAT_AT[1]) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
 
         // ---- Render 3 Synchronized 2D Panels ----
         pFrames.forEach((fr, i) => {
@@ -464,7 +473,7 @@ export default function JourneyBridge() {
         }
       };
 
-      const start = () => { if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+      function start() { if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(frame); } }
       const io = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; start(); }, { rootMargin: "25% 0px" });
       io.observe(el);
       const ro = new ResizeObserver(() => { measure(); start(); });

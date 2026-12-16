@@ -1,3 +1,4 @@
+import { yieldToMain } from "@/components/journey/scene-loading";
 import * as THREE from "three";
 
 // A lock contains more fibres than pixels at normal viewing distance. Bake
@@ -87,7 +88,7 @@ function exposure(scalp: number[][]) {
 
 // Each Blender guide stores a strand type followed by (x,y,z,radius) samples.
 // Transport a perpendicular frame along the guide so the hairs don't flip at bends.
-export function growHair(head: THREE.Object3D) {
+export async function growHair(head: THREE.Object3D) {
   const guides: number[][] = JSON.parse(head.userData.groom);
   delete head.userData.groom;
   const position: number[] = [], axis: number[] = [], normal: number[] = [], info: number[] = [], indices: number[] = [];
@@ -135,6 +136,7 @@ export function growHair(head: THREE.Object3D) {
       crossFrames.push(b.x,b.y,b.z);
     }
   });
+  await yieldToMain();
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
@@ -183,6 +185,7 @@ export function growHair(head: THREE.Object3D) {
   cards.setAttribute("exposure", duplicate(light,1));
   cards.setIndex(strip);
   cards.instanceCount = 4;
+  await yieldToMain();
   const fibres = fibreTexture();
   const shared = `
       attribute vec3 axis;

@@ -87,7 +87,7 @@ export default function WhoWeAre() {
       } catch {
         // Keep the full-length poster on browsers without WebGL.
       }
-    }, { rootMargin: "700px" });
+    }, { rootMargin: `${Math.round(innerHeight * 2.5)}px 0px` });
     preload.observe(root);
 
     const reveal = new IntersectionObserver(([entry]) => {

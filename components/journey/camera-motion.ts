@@ -44,15 +44,14 @@ export function createTravelTrack(keys: number[][]) {
 export const CAMERA_YAW = createTravelTrack([[0, 0], [.89, 0], [.985, 44.034086], [1, 44.034086]]);
 export const CAMERA_ELEVATION = createTravelTrack([[0, 32], [.74, 32], [.85, 18.287747], [1, 18.287747]]);
 
-// Units match the original 500vh station span. Extend only the final hold
-// so the three launch beats have room to play and earlier stations keep their pacing.
+// One viewport per stop. The first stop includes the overlapping iris reveal.
+// The last station retains its three launch beats and the continuous finale.
 const scrollKeys = [
-  [.18, 0], [.28, .15], [.32, .17], [.42, .32], [.46, .34],
-  [.56, .49], [.60, .51], [.70, .66], [.74, .68],
-  [.85, .85], [.89, 1.09], [1, 1.22],
+  [.16, 0], [.30, 100], [.44, 200], [.58, 300], [.72, 400],
+  [.85, 500], [.89, 620], [1, 685],
 ];
-const scrollLength = scrollKeys[scrollKeys.length - 1][1];
-export const STATION_SCROLL_VH = Math.round(500 * scrollLength);
+export const STATION_SCROLL_VH = 685;
+const scrollLength = STATION_SCROLL_VH;
 function remap(value: number, from: number, to: number) {
   let i = 0;
   while (i < scrollKeys.length - 2 && value > scrollKeys[i + 1][from]) i++;

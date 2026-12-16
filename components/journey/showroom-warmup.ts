@@ -14,7 +14,8 @@ export async function warmShowroom(renderer:THREE.WebGLRenderer,scene:THREE.Obje
   for(const texture of Array.from(textures)){signal.throwIfAborted();renderer.initTexture(texture);await yieldToMain(signal);}
   const shadows=new THREE.Scene(),depths=new Map<THREE.Material,THREE.MeshDepthMaterial>();
   scene.traverse(object=>{
-    if(!(object instanceof THREE.Mesh)||!object.castShadow&&!object.receiveShadow)return;
+    if (!(object instanceof THREE.Mesh)) return;
+    if (!object.castShadow && !(renderer.shadowMap.type === THREE.VSMShadowMap && object.receiveShadow)) return;
     const source=Array.isArray(object.material)?object.material[0]:object.material;
     let depth=depths.get(source);
     if(!depth){

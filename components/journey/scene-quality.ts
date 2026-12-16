@@ -15,16 +15,22 @@ export function chooseSceneTier(hints:{memory?:number;cores?:number;coarse:boole
   // Keep a stable interactive budget; high is an explicit review override.
   return "balanced";
 }
-export function getSceneQuality():SceneQuality {
+export function getSceneQuality(journey = false):SceneQuality {
   const n=navigator as Navigator&{deviceMemory?:number;connection?:{saveData?:boolean;effectiveType?:string}};
   const query=new URLSearchParams(location.search);
   const coarse=matchMedia("(any-pointer: coarse)").matches,small=innerWidth<=860;
-  const tier=chooseSceneTier({memory:n.deviceMemory,cores:n.hardwareConcurrency,
-    coarse,small,
-    saveData:n.connection?.saveData,slowNetwork:/^(slow-)?2g$/.test(n.connection?.effectiveType??"")},query.get("sceneQuality")??query.get("journeyQuality"));
+  const override = query.get("sceneQuality") ?? query.get("journeyQuality");
+  const hints = { memory:n.deviceMemory, cores:n.hardwareConcurrency, coarse, small,
+    saveData:n.connection?.saveData, slowNetwork:/^(slow-)?2g$/.test(n.connection?.effectiveType??"") };
+  const tier = chooseSceneTier(hints, override);
   // Phones keep multisampling: at 1.5x on a 3x screen every missing edge sample is magnified
   // into a visible stair, and Apple's tile GPUs resolve MSAA on chip, so it costs little time.
-  return {...SCENE_QUALITY[tier]};
+  const quality = {...SCENE_QUALITY[tier]};
+  // A small screen still needs a small framebuffer. Phones reporting enough
+  // memory and cores can nevertheless prepare early and target smooth travel.
+  if (journey && coarse && small && tier === "low" && (n.deviceMemory ?? 0) >= 8 &&
+      chooseSceneTier({...hints, small:false}, override) !== "low") quality.fps = 60;
+  return quality;
 }
 export function scenePixelRatio(quality:SceneQuality,width:number,height:number,dpr:number) {
   // Preserve native CSS resolution through 1080p; trim expensive effects first.
@@ -40,7 +46,7 @@ export class AdaptiveSceneQuality {
     if(now-this.started<2500||now-this.lastChange<5000||frameMs>250)return null;
     const budget=this.current.fps===30?44:26;
     this.slow=(cpuMs>20||frameMs>budget)?this.slow+1:Math.max(0,this.slow-2);
-    if(this.slow<75||this.current.tier==="low")return null;
+    if(this.slow<75 || (this.current.tier==="low" && this.current.fps===30))return null;
     this.current={...SCENE_QUALITY[this.current.tier==="high"?"balanced":"low"]};
     this.slow=0;this.lastChange=now;return this.current;
   }

@@ -18,7 +18,9 @@ export function useSceneRuntime(sectionRef:RefObject<HTMLElement>,canvasRef:RefO
     // Phones and low-memory devices cannot hold every scene at once: iOS Safari kills and
     // reloads the tab when GPU memory runs out. They load only near the view and give the
     // memory back once the visitor is well past.
-    const constrained=matchMedia("(any-pointer: coarse) and (max-width: 860px)").matches||getSceneQuality().tier==="low";
+    const journey = section.id === "journey";
+    const constrained = journey ? getSceneQuality(true).fps === 30
+      : matchMedia("(any-pointer: coarse) and (max-width: 860px)").matches || getSceneQuality().tier === "low";
     const reviewNear=section.id==='journey'
       ? params.has("unlockReview")||params.has("journeyReview")
       : section.id==='studio' ? params.has("studioReview") : false;
@@ -36,9 +38,10 @@ export function useSceneRuntime(sectionRef:RefObject<HTMLElement>,canvasRef:RefO
       latest.current.onUnavailable?.();
       window.dispatchEvent(new Event('journey-scene-status'));
     };
+    let heroReady = false;
     const start=()=>{
       if(disposed||failed||!near||document.hidden||controller||mounting)return;
-      if(document.documentElement.dataset.loading==="true")return;
+      if(document.documentElement.dataset.loading==="true" && !heroReady)return;
       if(staticMode){if(!staticFailed){staticFailed=true;fail();}return;}
       controller=new AbortController();const own=controller;
       mounting = true;
@@ -47,7 +50,7 @@ export function useSceneRuntime(sectionRef:RefObject<HTMLElement>,canvasRef:RefO
         await yieldToMain(own.signal);
         const {mountScene}=await load();
         own.signal.throwIfAborted();
-        return mountScene({canvas,section,signal:own.signal,quality:getSceneQuality(),
+        return mountScene({canvas,section,signal:own.signal,quality:getSceneQuality(journey),
           onActive:i=>latest.current.onActive?.(i),onAudit:value=>latest.current.onAudit?.(value)});
       })()
         .then(releaseRuntime=>{
@@ -63,7 +66,11 @@ export function useSceneRuntime(sectionRef:RefObject<HTMLElement>,canvasRef:RefO
     };
     // The Studio opener is an independent scene. Let it paint before allocating WebGL
     // for the showroom, while direct links still start their destination immediately.
-    const reach = section.id === "journey" ? 2 : constrained ? 1.15 : 1.6;
+    // Overlap preparation with the hero model. On memory-limited devices
+    // defer until the visitor scrolls into the hero.
+    const reach = journey ? (constrained ? 6.5 : 9) : constrained ? 1.15 : 1.6;
+    const onHeroReady = () => { heroReady = true; start(); };
+    if (journey) window.addEventListener("journey-prepare", onHeroReady);
     const observer=new IntersectionObserver(([entry])=>{
       near=reviewNear||entry.isIntersecting;
       // On capable devices the long journey keeps its context until route unmount,
@@ -88,6 +95,7 @@ export function useSceneRuntime(sectionRef:RefObject<HTMLElement>,canvasRef:RefO
     return ()=>{
       disposed=true;observer.disconnect();keeper?.disconnect();
       document.removeEventListener("visibilitychange",visibility);
+      window.removeEventListener("journey-prepare",onHeroReady);
       window.removeEventListener("journey-loader-done",start);
       canvas.removeEventListener("webglcontextlost",lost);canvas.removeEventListener("webglcontextrestored",restored);
       release();

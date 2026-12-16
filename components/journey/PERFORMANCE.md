@@ -1,24 +1,34 @@
 # Journey rendering and performance
 
-The React shells own layout and accessible content. Three.js lives in dynamically
-imported runtimes. `use-scene-runtime.ts` starts preparation before a section enters
-view. The showroom prepares through the shared queue after initial page paint,
-including its first real frame. Both runtimes remain prepared until route unmount,
-so returning cannot flash a loading substitute. Offscreen rendering stops immediately.
-Route unmount releases GPU resources. Posters are reserved for WebGL failure;
-normal loading never swaps a differently framed poster for the live camera.
+The React shells reserve layout and keep the content accessible. On desktop the
+journey starts preparing while the hero model loads. On constrained devices it
+waits for the visitor to scroll closer and can release its resources when far
+offscreen. The loader never waits on the journey. Station models get up to 900 ms
+to join shader preparation before it continues with the available models.
+The first offscreen draw uploads geometry before the iris opens. Offscreen
+rendering then pauses until the section enters view.
+
+## Six phases
+
+The first five camera destinations are one viewport apart. The camera follows
+scroll continuously, and travel along the route eases into each platform.
+The last platform retains its three launch beats and the move to the finale.
+Check both directions, including a fast return from the project showcase.
+
+The five figures in `public/models/journey/residents` are background assets.
+To regenerate one, run gltfpack 1.3 on its matching `*Animations.glb` in
+`public/3d-models-glb/mobile` with the original filename as the output name
+in the residents directory. Use `-cc -ce ext -vpf -vtf -kn -km -ac -si 0.42 -se 0.003`.
+Use `-si 0.16` for inputs over 3,500,000 bytes. Keep the bone names and animation
+clips for the seating and dialogue poses. The lead portrait uses its own model.
 
 ## Scroll responsiveness
 
-- `scene-loading.ts` serializes scene setup and yields between expensive stages.
-  Pending stages prefer a 160 ms input/scroll quiet window, with a bounded wait so
-  continuous scrolling cannot starve loading. Fetches can continue
-  while scrolling; rendering an already prepared scene never uses this queue.
-- `scene-decoder.ts` shares at most two Meshopt workers. Restrictive environments
-  retain the decoder fallback.
-- `scene-warmup.ts` submits shaders in batches of eight objects. Three's installed
-  version does not set local clipping state in `compileAsync`; a 1-pixel primer
-  establishes the matching clipping variant before compilation.
+- `scene-loading.ts` provides cooperative yields and a queue for setup jobs.
+- `scene-decoder.ts` uses Meshopt's WASM decoder for the compressed meshes.
+- `scene-warmup.ts` submits up to 24 objects per batch in the outdoor scene
+  and eight for the clipped interior. A one-pixel draw prepares the clipping
+  state before compilation.
 - Showroom warmup includes linear reflection, depth and VSM blur programs. Textures
   upload individually with yields. The showroom does no RAF/render work at rest.
 - A shared light rig, static geometry batches and foliage instancing reduce draw

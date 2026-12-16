@@ -137,11 +137,16 @@ export default function PageLoader() {
     let fontsReady = !document.fonts;
     let active = true;
     const scene = hero.querySelector<HTMLElement>(".hero-start-scene");
+    let preparingJourney = false;
     const check = () => {
       if (!active || leaving) return;
       const status = hero.dataset.heroState;
       const stage = scene?.dataset.loadStage;
       const complete = fontsReady && (status === "ready" || status === "preview");
+      if (!preparingJourney && (stage === "model" || stage === "render" || complete)) {
+        preparingJourney = true;
+        window.dispatchEvent(new Event("journey-prepare"));
+      }
       const next = complete ? 5 : stage === "render" ? 4 : stage === "model" ? 3 :
         stage === "sky" ? 2 : fontsReady ? 1 : 0;
       if (complete && status === "preview") labels[5].textContent = "Preview ready";

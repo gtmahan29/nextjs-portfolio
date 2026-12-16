@@ -17,7 +17,6 @@ import { LAUNCH_ENTRY, launchBeatAt } from "./launch-story";
 import { mountMeshyResidents } from "./meshy-residents";
 import {smoothScrollTo} from "@/components/smooth-scroll";
 import { createStagedMotion, BEFORE, AFTER } from "./staged-motion";
-import { createBeatGovernor } from "./beat-governor";
 import { createSpring, SPRING_PEAK } from "./motion-curve";
 import { play } from "./sfx";
 import { glyphPath } from "./stage-glyphs";
@@ -29,7 +28,7 @@ import { createJourneyFloor } from "./journey-floor";
 import { createSceneProfiler } from "./scene-profiler";
 
 import type {SceneContext} from "./use-scene-runtime";
-import {SceneScope,yieldToMain,queueSceneSetup} from "./scene-loading";
+import {SceneScope,yieldToMain,queueSceneSetup,preparePrograms} from "./scene-loading";
 import {warmShowroom as warmScene} from './showroom-warmup';
 import {AdaptiveSceneQuality,scenePixelRatio} from "./scene-quality";
 import {disposeSceneResources} from "./scene-resources";
@@ -101,6 +100,15 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       throw new Error("WebGL renderer unavailable");
     }
 
+    // A phone can revisit this canvas after releasing the renderer. Three
+    // initializes its 3D placeholder textures before resetting unpack state.
+    scope.defer(() => {
+      const gl = renderer.getContext();
+      if (!gl.isContextLost()) {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      }
+    });
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     renderer.setPixelRatio(scenePixelRatio(quality,canvas.clientWidth,canvas.clientHeight,devicePixelRatio));
     renderer.shadowMap.enabled = true;
@@ -301,21 +309,13 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       false,
       "centripetal"
     );
-    const L = curve.getLength();
-    const sAt = (x: number, z: number) => {
-      let best = 1e9;
-      let bestU = 0;
-      for (let i = 0; i <= 2200; i++) {
-        const rp = curve.getPointAt(i / 2200);
-        const d = (rp.x - x) ** 2 + (rp.z - z) ** 2;
-        if (d < best) {
-          best = d;
-          bestU = i / 2200;
-        }
-      }
-      return bestU * L;
-    };
-    const STOP = ST_INDEX.map((ri) => sAt(ROUTE[ri][0], ROUTE[ri][1]));
+    // Each control point falls on an exact arc-length sample. Avoid doing
+    // six nearest-point searches along the same 2,200 samples during startup.
+    const subdivisions = 64;
+    curve.arcLengthDivisions = (ROUTE.length - 1) * subdivisions;
+    const distances = curve.getLengths();
+    const L = distances[distances.length - 1];
+    const STOP = ST_INDEX.map(i => distances[i * subdivisions]);
 
     const podKeys: number[][] = [
       [0.0, 0],
@@ -591,12 +591,12 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     // Station 04 loads in the background: it is far from where the journey starts.
     const provingGround = stations[3].extras.provingGround;
     if (provingGround) scope.defer(() => provingGround.dispose());
-    // Each rig already owns its placeholder and disposal. A late or failed model
-    // must not prevent the campus and its controls from drawing a first frame.
-    for (const rig of [sparkArtifact, sparkStudio, shapeStudio, systemFoundry]) {
-      void rig?.ready.then(() => { if (!signal.aborted) syncRendering(); })
-        .catch(error => { if (!signal.aborted) console.warn("Station model unavailable", error); });
-    }
+    // Include asynchronous studio meshes in shader preparation. A slow
+    // optional download must not block the visitor at the first station.
+    const rigs = [sparkArtifact, sparkStudio, shapeStudio, systemFoundry, provingGround, capacityField, launchWorld];
+    const models = Promise.all(rigs.map(rig => rig?.ready.then(() => {
+      if (!signal.aborted) syncRendering();
+    }).catch(error => { if (!signal.aborted) console.warn("Station model unavailable", error); })));
     if (signal.aborted) throw new DOMException("Scene initialization aborted", "AbortError");
     finale.root.position.copy(padPos);
     scene.add(finale.root);
@@ -794,8 +794,6 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     ]);
     const jumpToProgress = (progress: number) =>
       smoothScrollTo(sectionTop + entrySpan + scrollSpan * storyToScroll(progress));
-    // Station stops: a fast flick that skips stations brings the camera to each skipped one in
-    // turn (a short hold, then on), as long as the stations are on screen. The dock jumps straight.
     const jump = (i: number) => (ev: Event) => {
       ev.preventDefault();
       jumpToProgress(i === 5 ? LAUNCH_ENTRY : FOCUS[i]);
@@ -835,8 +833,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     // The dark room opens on a spring; the cube turns a quarter per beat and is
     // squeezed by a kick, so it zooms out and back in as each sentence lands.
     const room=createSpring(0),cubeYaw=createSpring(0),cubePop=createSpring(0);
-    const cubeGovernor=createBeatGovernor({last:CUBE_BEATS-1});
-    let finaleRest=0,cubeBeat=BEFORE,stepBeat=BEFORE,cubeX=-1,cubeY=-1,cubeR=-1;
+    let cubeBeat=BEFORE,stepBeat=BEFORE,cubeX=-1,cubeY=-1,cubeR=-1;
     const cubeCenter=new THREE.Vector3(),cubeEdge=new THREE.Vector3(),cameraRight=new THREE.Vector3();
     // Each altar's floating cube is small while the camera is away and pops when it arrives.
     const heroes=stations.map(st=>st.extras.floats[0]?.obj??null);
@@ -864,9 +861,9 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     const tgt = new THREE.Vector3();
     let time = 0;
     let pS = progress();
-    // The camera and the path follow the scroll continuously (no snapping), through a
-    // critically damped follower that is independent of frame rate.
-    const smoothProgress = createCameraProgress(pS, .9);
+    // Follow the scroll continuously. The route itself eases into each platform,
+    // so a small wheel movement never selects a whole new leg of the journey.
+    const smoothProgress = createCameraProgress(pS, .22);
     let crane = 0;
     const entryProgress = () => entrySpan ? THREE.MathUtils.clamp((readScroll() - sectionTop) / entrySpan, 0, 1) : 1;
     const smoothEntry = createCameraProgress(entryProgress(), .32);
@@ -887,7 +884,8 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     const characterFrustum = new THREE.Frustum();
     const projectionView = new THREE.Matrix4();
     let lastShadowUpdate = -Infinity;
-    let renderedAt=0,prepared=false,snapOnNextFrame=true,previousScrollY=scrollY;
+    let settledShowcase = false;
+    let renderedAt=0, nextFrame=0, prepared=false, snapOnNextFrame=true;
     const routeHead=new THREE.Vector3();
     const cardMaterials=stations.map(st=>{
       const materials=new Set<THREE.MeshStandardMaterial>();
@@ -902,12 +900,15 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     let profilePublished = 0;
     if (profileEnabled) renderer.info.autoReset = false;
 
-    const frame = (now: number) => {
+    const frame = (now: number, primer = false) => {
       const frameStart = profileEnabled ? performance.now() : 0;
       raf = 0;
-      if (!stageVisible() || document.hidden || isCaseStudyOpen()) return;
-      raf = requestAnimationFrame(frame);
-      if(now-renderedAt<1000/adaptive.current.fps-1)return;
+      if ((!stageVisible() && !primer) || document.hidden || isCaseStudyOpen()) return;
+      if (!primer) raf = requestAnimationFrame(frame);
+      // Advance a deadline rather than rounding each interval up to a display frame.
+      if (now + .5 < nextFrame) return;
+      const interval = 1000 / adaptive.current.fps;
+      nextFrame = (now - nextFrame < interval ? nextFrame : now) + interval;
       const elapsed=renderedAt?now-renderedAt:1000/adaptive.current.fps;
       renderedAt=now;
       sceneProfiler.begin(now);
@@ -919,11 +920,9 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
 
       const p = progress();
       const immediate=reduce||snapOnNextFrame;
-      previousScrollY=scrollY;
-      // The route fills with the scroll, continuously. A heavier, critically damped follower
-      // (no overshoot, never a jump) turns the wheel's steps into one smooth glide.
+
       const before = pS;
-      pS = smoothProgress(p, springDt, immediate);
+      pS = smoothProgress(p, Math.min(springDt, .05), immediate);
       // A crane on a jib: while the camera travels it rises and widens a touch, then settles in.
       const speed = immediate ? 0 : Math.abs(pS - before) / Math.max(springDt, 1e-3);
       crane += (Math.min(1, speed / .06) - crane) * (1 - Math.exp(-springDt * 2.4));
@@ -934,11 +933,8 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       void unlockClear;
       // A few pixels past the finale, the dark room opens out of the cube.
       const rawConversation = conversationProgress();
-      // The room waits for the camera itself (smoothed progress) to finish station six
-      // and rest on the finale, so a fast scroll can never cut the journey short.
-      // Even on a fast scroll the finale gets a moment on stage before the room takes over.
-      finaleRest = pS > .985 ? finaleRest + springDt : 0;
-      const roomWanted = (conversation > .1 && (finaleRest > .9 || immediate)) || unlock > .002 ? 1 : 0;
+      // Let the camera arrive without an extra timed hold or a backlog of copy.
+      const roomWanted = (conversation > .1 && pS > .985) || unlock > .002 ? 1 : 0;
       if (immediate) room.snap(roomWanted);
       else room.step(roomWanted, springDt);
       const roomOpen = room.value;
@@ -954,10 +950,8 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       (scene.background as THREE.Color).copy(BG).lerp(PAPER, doorway);
       conversationField.material.uniforms.aspect.value = camera.aspect;
       // Scroll picks the sentence; springs move the words and the cube.
-      const pickedCubeBeat = unlock > .015 ? AFTER : handoff < .6 ? BEFORE
+      const nextCubeBeat = unlock > .015 ? AFTER : handoff < .6 ? BEFORE
         : Math.min(CUBE_BEATS - 1, Math.floor(THREE.MathUtils.clamp((rawConversation - .14) / .86, 0, .999) * CUBE_BEATS));
-      // A fast flick plays the sentences it skipped, in order, while the cube is on stage.
-      const nextCubeBeat = cubeGovernor.step(pickedCubeBeat, springDt, true, reduce);
       if (nextCubeBeat !== cubeBeat) {
         const arriving = nextCubeBeat >= 0 && nextCubeBeat < AFTER;
         cubeBeat = nextCubeBeat;
@@ -1227,7 +1221,8 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       }
       unlockCue?.classList.toggle("jny-on", unlock > .02 && unlock < .84);
       unlockCue?.classList.toggle("jny-unlock-cue-light", unlock >= .54);
-      section.dataset.unlockProgress=unlock.toFixed(4);
+      const unlockValue = unlock.toFixed(4);
+      if (section.dataset.unlockProgress !== unlockValue) section.dataset.unlockProgress = unlockValue;
       // Station 01 turns its loose ideas into a brief, a scope and a plan once the camera arrives.
       sparkStudio?.update(entryP > .97 && pS > .02, entryP > .86, springDt, reduce, time);
       const spark = stations[0].extras.sparkRig;
@@ -1260,7 +1255,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
 
       projectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       characterFrustum.setFromProjectionMatrix(projectionView);
-      if(unlock<=.001)meshyResidents.update(dt, reduce, camera.position, characterFrustum);
+      if(unlock<=.001 && !entryCulled.size)meshyResidents.update(dt, reduce, camera.position, characterFrustum);
 
       ambient.intensity = THREE.MathUtils.lerp(.65, 2.55, finalApproach);
       sun.intensity = THREE.MathUtils.lerp(2.1, .85, finalApproach);
@@ -1318,7 +1313,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       const nextStepBeat = stepsOn ? idx : pS >= .94 ? AFTER : BEFORE;
       if (nextStepBeat !== stepBeat) {
         // Arriving at a station: its question lands and its cube pops, heard at the catch.
-        if (nextStepBeat >= 0 && nextStepBeat < AFTER && !reduce) play("ui_pop", .16 + SPRING_PEAK);
+        if (!primer && nextStepBeat >= 0 && nextStepBeat < AFTER && !reduce) play("ui_pop", .16 + SPRING_PEAK);
         stepBeat = nextStepBeat;
       }
       stepMotion.update(stepBeat, springDt, reduce);
@@ -1331,7 +1326,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       // Station 05: traffic surges, capacity scales out, then a rolling release.
       capacityField?.update(entryP > .97 && pS > FOCUS[4] - .025, Math.abs(pS - FOCUS[4]) < .12, springDt, reduce);
       // Station 06: go live, monitor, hand over — one scroll beat each.
-      launchWorld?.update(launchBeatAt(p), Math.abs(pS - FOCUS[5]) < .12, springDt, reduce);
+      launchWorld?.update(launchBeatAt(pS), Math.abs(pS - FOCUS[5]) < .12, springDt, reduce);
       const dockWant = stepsOn ? idx : -1;
       if (dockWant !== dockAt) { dockAt = dockWant; dock?.to(dockWant >= 0 ? stepEls[dockWant].querySelector<HTMLElement>("button.jny-t") : null); }
       if (mark && markPath) {
@@ -1400,12 +1395,13 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
       }
       // The showcase is DOM content. Once its reveal settles there is no reason
       // to redraw the hidden campus; scroll/pointer/visibility can wake it again.
-      const settledShowcase=unlock>.9999&&unlockProgress()===1;
+      settledShowcase = unlock > .9999 && unlockProgress() === 1;
       if(reduce||settledShowcase){cancelAnimationFrame(raf);raf=0;}
     };
     syncRendering = () => {
+      if (settledShowcase && unlockProgress() === 1) return;
       if (prepared && stageVisible() && !document.hidden && !isCaseStudyOpen()) {
-        if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+        if (!raf) { nextFrame = renderedAt = 0; last = performance.now(); raf = requestAnimationFrame(frame); }
       } else {
         cancelAnimationFrame(raf); raf = 0;
       }
@@ -1437,12 +1433,21 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     scope.defer(cleanup);initialized=true;
     // Warm all material variants without making a partially compiled frame visible.
     const warmCamera=new THREE.PerspectiveCamera(50,1,.1,3000);warmCamera.position.set(330,180,600);warmCamera.lookAt(330,0,180);
+    await Promise.race([models, new Promise<void>(resolve => setTimeout(resolve, 900))]);
+    signal.throwIfAborted();
     await warmScene(renderer,scene,warmCamera,scope,signal);
+    await preparePrograms(renderer,signal);
     signal.throwIfAborted();
     // Browser restoration / anchor navigation can happen while shaders prepare.
     // Measure again, then draw the current destination before revealing the canvas.
     resize();prepared=true;snapOnNextFrame=true;
-    // Loading must never navigate. Explicit links alone choose a destination.
+    // Upload geometry before the iris opens. Keep
+    // the first visible pose tied to the actual scroll position on arrival.
+    if (!visible && section.getBoundingClientRect().top >= innerHeight) {
+      last = performance.now();
+      frame(last, true);
+      snapOnNextFrame = true;
+    }
     syncRendering();
     return scope.dispose;
 

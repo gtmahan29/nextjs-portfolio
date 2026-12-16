@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { smoothScrollTo } from "../smooth-scroll";
 import { FOCUS } from "./data";
-import { storyToScroll } from "./camera-motion";
+import { STATION_SCROLL_VH, storyToScroll } from "./camera-motion";
 
 /** Local opt-in repeatable stops. This control is absent from the production UI. */
 export default function PerformanceReview() {
@@ -27,9 +27,8 @@ export default function PerformanceReview() {
   if(!enabled)return null;
   const journey=(phase:number)=>{
     const section=document.getElementById("journey")!;
-    const reduced=matchMedia("(prefers-reduced-motion:reduce)").matches;
-    const entry=reduced?0:innerHeight*2.2,conversation=innerHeight*(reduced?1.2:2.2);
-    const span=section.offsetHeight-innerHeight-entry-conversation-(reduced?0:innerHeight*2.4);
+    const entry = section.querySelector<HTMLElement>("#journey-stations")!.offsetTop;
+    const span = innerHeight * STATION_SCROLL_VH / 100;
     smoothScrollTo(section.getBoundingClientRect().top+scrollY+entry+span*storyToScroll(phase===7?.99:FOCUS[phase-1]));
   };
   return <nav ref={diagnostic} aria-label="Performance review" style={{position:"fixed",bottom:12,right:12,zIndex:10000,background:"#fff",color:"#111",padding:8,border:"1px solid #aaa",display:"flex",flexWrap:"wrap",maxWidth:"calc(100vw - 24px)",gap:8,fontSize:12}}>

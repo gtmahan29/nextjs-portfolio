@@ -87,6 +87,10 @@ export default function HeroPortal() {
     if (!root || !matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const items = Array.from(root.querySelectorAll<HTMLElement>("[data-magnetic]")).map(el => ({ el, x: createSpring(0), y: createSpring(0), gx: 0, gy: 0, last: "" }));
     const pull = (event: PointerEvent) => {
+      if (window.scrollY > innerHeight) {
+        if (items.some(item => item.gx || item.gy)) release();
+        return;
+      }
       for (const item of items) {
         const box = item.el.getBoundingClientRect(), reach = 28, strength = Number(item.el.dataset.magnetic || .22);
         const inside = event.clientX > box.left - reach && event.clientX < box.right + reach && event.clientY > box.top - reach && event.clientY < box.bottom + reach;

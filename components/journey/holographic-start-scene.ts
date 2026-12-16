@@ -529,6 +529,8 @@ export async function mountStartScene(host: HTMLDivElement, signal: AbortSignal,
     await yieldToMain(signal);
     await prepareGlassPass(THREE, renderer, scene, camera, signal);
     await renderer.compileAsync(scene, camera);
+    // The front clouds use the product context only after the key takes off.
+    await renderer.compileAsync(clouds.foregroundScene, clouds.camera);
     await preparePrograms(cloudRenderer, signal);
     await preparePrograms(renderer, signal);
     signal.throwIfAborted();

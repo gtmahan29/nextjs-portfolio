@@ -13,10 +13,10 @@ import { cleanMeshySurface } from "./meshy-surface";
 import { anchorSeatedClip, fitSeatedSurface, type MeshySeatFit } from "./meshy-seat-fit";
 
 import { clearWalkSegment, freeWalkPoint, planWalk, walkObstacle, type WalkObstacle } from "./meshy-navigation";
-import { getSceneQuality } from "./scene-quality";
+import { sceneDecoder } from "./scene-decoder";
 
 type Profile = {
-  asset: GLTF; bounds: THREE.Box3; walk?: THREE.AnimationClip; talk?: THREE.AnimationClip;
+  floors: Map<string, number>; asset: GLTF; bounds: THREE.Box3; walk?: THREE.AnimationClip; talk?: THREE.AnimationClip;
   listening?: THREE.AnimationClip; sitting?: THREE.AnimationClip; seatedTalk?: THREE.AnimationClip; seatFit?:MeshySeatFit; strideSpeed: number;
 };
 type Resident = {
@@ -27,7 +27,7 @@ type Resident = {
 const TALK_CLIPS = ["Talk_with_Hands_Open", "", "Talk_with_Hands_Open", "Talk_Passionately", "Talk_with_Right_Hand_Open", ""];
 const WALK_RATE = .78;
 
-async function createProfile(asset: GLTF, index: number, anisotropy: number, signal:AbortSignal): Promise<Profile> {
+async function createProfile(asset: GLTF, index: number, anisotropy: number, walking: boolean, signal:AbortSignal): Promise<Profile> {
   const discarded = cleanMeshySurface(asset.scene, anisotropy);
   discarded.forEach(texture => {
     texture.dispose();
@@ -43,14 +43,15 @@ async function createProfile(asset: GLTF, index: number, anisotropy: number, sig
   const seated = seatedSource && anchorSeatedClip(seatedSource,seatedTime);
   const sitting = seated && poseClip(seated,seatedTime,"seated-working-pose");
   const seatFit = seated ? await fitSeatedSurface(asset.scene,seated,seatedTime,signal) : undefined;
-  const strideSpeed = walk ? measureWalkSpeed(asset.scene, walk) : 0;
-  return { asset, bounds, walk, talk, listening, sitting, seatedTalk: seated, seatFit, strideSpeed };
+  const strideSpeed = walk && walking ? measureWalkSpeed(asset.scene, walk) : 0;
+  return { floors: new Map(), asset, bounds, walk, talk, listening, sitting, seatedTalk: seated, seatFit, strideSpeed };
 }
 
 /** One shared asset cache, independent skeletons and activity across the entire journey. */
 export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], route: [number, number][], stationIndices: number[],
   options: { onReady: () => void; prepare?: (root: THREE.Group) => Promise<unknown>; anisotropy?: number }) {
   const layout = createMeshyPopulationLayout(sites, route, stationIndices);
+  const walkers = new Set(layout.members.filter(m => m.trip).map(m => m.asset));
   const population = new THREE.Group(); population.name = "journey-meshy-population"; scene.add(population);
   const decor = createMeshyPhaseDecor(sites); population.add(decor);
   const furniture = createMeshyFurniture(), controller = new AbortController();
@@ -58,7 +59,7 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
   const groups = layout.discussions.map(group => ({ ...group, time: group.offset }));
   const visibilitySphere = new THREE.Sphere(new THREE.Vector3(), 7);
   const tangent = new THREE.Vector3();
-  let started = false, disposed = false, populationReady = false;
+  let disposed = false, populationReady = false;
 
   function addMember(member: MeshyMember, profile: Profile, batch: THREE.Group) {
     const model = clone(profile.asset.scene) as THREE.Group, root = new THREE.Group();
@@ -94,8 +95,16 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
       }
     }
     mixer.update(0); root.updateMatrixWorld(true);
-    model.traverse(object => { if (object instanceof THREE.SkinnedMesh) object.computeBoundingBox(); });
-    model.position.y += .04 - new THREE.Box3().setFromObject(root).min.y;
+    // The pose, skeleton and scale are shared by occupants of the same height.
+    // Cache the floor offset instead of skinning the entire mesh for every seat.
+    const key = member.activity + ":" + member.height;
+    let floor = profile.floors.get(key);
+    if (floor === undefined) {
+      model.traverse(object => { if (object instanceof THREE.SkinnedMesh) object.computeBoundingBox(); });
+      floor = new THREE.Box3().setFromObject(root).min.y;
+      profile.floors.set(key, floor);
+    }
+    model.position.y += .04 - floor;
     root.updateMatrixWorld(true);
     if (member.activity === "sit") {
       if (!profile.seatFit) throw new Error("Seated rig has no fitted chair surface");
@@ -200,12 +209,9 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
 
   const viewPosition = new THREE.Vector3();
   async function load() {
-    const loader = new GLTFLoader();
-    // Common uniforms first. Each file is fetched/decoded once, and only if someone uses it.
-    // Phones and low-memory devices load the light variants (scripts/make-meshy-mobile.py):
-    // the three clips the scene plays and a 512 px colour map, instead of 5–25 MB files whose
-    // 4096 px textures alone can push iOS Safari over its memory limit.
-    const folder = getSceneQuality().tier === "low" ? "/3d-models-glb/mobile/" : "/3d-models-glb/";
+    const loader = new GLTFLoader().setMeshoptDecoder(sceneDecoder());
+    // These background figures only occupy a few dozen pixels per person.
+    const folder = "/models/journey/residents/";
     const pending = [2, 0, 1, 4, 5, 3].filter(index => layout.members.some(member => member.asset === index));
     const distance = (index: number) => layout.members.reduce((nearest, member) =>
       member.asset === index ? Math.min(nearest, member.position.distanceToSquared(viewPosition)) : nearest, Infinity);
@@ -221,7 +227,7 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
         const asset = await loader.parseAsync(buffer, folder);
         if (disposed) { disposeSceneResources(asset.scene); return; }
         sources.push(asset.scene);
-        const profile = await createProfile(asset, index, options.anisotropy ?? 1,controller.signal);
+        const profile = await createProfile(asset, index, options.anisotropy ?? 1,walkers.has(index),controller.signal);
         if (disposed) return;
         profiles.set(index, profile);
         const batch = new THREE.Group(); batch.name = `meshy-shared-${MESHY_ASSETS[index].role}`;
@@ -238,20 +244,21 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
     }
   }
 
+  // Decode in the background alongside the stations, before the first draw.
+  void load();
   return {
     residents, layout, get navigation(){return navigation;},
     update(dt: number, reducedMotion: boolean, cameraPosition?: THREE.Vector3, frustum?: THREE.Frustum) {
       if (disposed) return;
       if (cameraPosition) viewPosition.copy(cameraPosition);
-      if (!started) { started = true; void load(); }
       decor.children.forEach(set => {
         visibilitySphere.center.copy(set.position); visibilitySphere.center.y = 2; visibilitySphere.radius = 65;
         set.visible = (!cameraPosition || set.position.distanceToSquared(cameraPosition) < 290 ** 2)
           && (!frustum || frustum.intersectsSphere(visibilitySphere));
       });
       navigationClock+=dt;
-      if(populationReady&&navigationClock>=2){navigation=obstacles();navigationClock=0;}
-      if(populationReady)residents.filter(r=>r.member.trip&&!r.initialized).forEach(initializeTrip);
+      if(walkers.size&&populationReady&&navigationClock>=2){navigation=obstacles();navigationClock=0;}
+      if(walkers.size&&populationReady)residents.filter(r=>r.member.trip&&!r.initialized).forEach(initializeTrip);
       visibilitySphere.radius = 7;
       if (!reducedMotion) groups.forEach(group => { group.time += dt; });
       const turns = groups.map(group => conversationTurn(group.time, group.members.map(id => {
@@ -277,6 +284,7 @@ export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], r
         } else if (speech && idle && member.group !== undefined) {
           const turn = turns[member.group];
           const speaking = !reducedMotion && turn.speaker === member.turn;
+          if (!speaking && speech.weight === 0) continue;
           speech.time = speaking ? turn.time : 0;
           speech.weight = speaking ? turn.weight : 0; idle.weight = 1 - speech.weight;
           root.userData.speaking = speech.weight > .001;
