@@ -495,12 +495,15 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     const launchWorld = stations[5].extras.launchWorld;
     if (launchWorld) scope.defer(() => launchWorld.dispose());
 
-    const meshyResidents = mountMeshyResidents(scene,
-      stations.map(st => ({ x: st.px, z: st.pz, heading: st.heading })), ROUTE, ST_INDEX, {
+    const sites = stations.map(st => ({ x: st.px, z: st.pz, heading: st.heading }));
+    let mobile = window.innerWidth < 860;
+    const mountResidents = () => mountMeshyResidents(scene, sites, {
+      mobile,
       onReady: () => syncRendering(),
       anisotropy: renderer.capabilities.getMaxAnisotropy(),
       prepare: prepareStation,
     });
+    let meshyResidents = mountResidents();
     scope.defer(()=>meshyResidents.dispose());
     await yieldToMain(signal);
     const treeSpots: [number, number, number][] = ([
@@ -732,7 +735,6 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
     });
     io.observe(section);
 
-    let mobile = window.innerWidth < 860;
     let sectionTop = section.offsetTop;
     let scrollSpan = section.offsetHeight - window.innerHeight;
     let entrySpan = 0;
@@ -758,7 +760,12 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
         renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
       }
       camera.aspect = w / h;
-      mobile = window.innerWidth < 860;
+      const nextMobile = window.innerWidth < 860;
+      if (mobile !== nextMobile) {
+        mobile = nextMobile;
+        meshyResidents.dispose();
+        meshyResidents = mountResidents();
+      }
       camera.fov = mobile ? 32 : w / h < 1.05 ? 26 : 20;
       camera.clearViewOffset();
       camera.updateProjectionMatrix();
@@ -1375,7 +1382,7 @@ export async function mountScene({canvas,section,signal,quality}:SceneContext) {
         if (!section.dataset.sceneRendered) section.dataset.sceneRendered = "true";
         if (canvas.dataset.quality !== adaptive.current.tier) canvas.dataset.quality = adaptive.current.tier;
       }
-      sceneProfiler.end(now, { phase: active + 1, reflections: reflectionsEnabled, quality: adaptive.current.tier });
+      sceneProfiler.end(now, { phase: active + 1, residents: meshyResidents.residents.length, reflections: reflectionsEnabled, quality: adaptive.current.tier });
       if (profileEnabled && !covered) {
         profileFrames.push(performance.now() - frameStart);
         profileCalls.push(renderer.info.render.calls); profileTriangles.push(renderer.info.render.triangles);

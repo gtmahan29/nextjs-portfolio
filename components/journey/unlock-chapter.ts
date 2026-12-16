@@ -82,9 +82,11 @@ export function createUnlockChapter(scene: THREE.Scene, center: THREE.Vector3, c
       camera.position.lerp(cameraEnd, settle);
       camera.fov = THREE.MathUtils.lerp(camera.fov, fov, settle);
       camera.updateProjectionMatrix();
-      previousView.copy(camera.quaternion);
+      // The moving camera already eases into the front view. On narrow
+      // screens a second rotation blend pushes the cube past the right edge.
+      if (!mobile) previousView.copy(camera.quaternion);
       camera.lookAt(target);
-      camera.quaternion.slerp(previousView, 1 - settle);
+      if (!mobile) camera.quaternion.slerp(previousView, 1 - settle);
       camera.updateMatrixWorld(true);
 
       door.socket.getWorldPosition(socket);

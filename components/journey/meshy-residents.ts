@@ -48,9 +48,9 @@ async function createProfile(asset: GLTF, index: number, anisotropy: number, wal
 }
 
 /** One shared asset cache, independent skeletons and activity across the entire journey. */
-export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[], route: [number, number][], stationIndices: number[],
-  options: { onReady: () => void; prepare?: (root: THREE.Group) => Promise<unknown>; anisotropy?: number }) {
-  const layout = createMeshyPopulationLayout(sites, route, stationIndices);
+export function mountMeshyResidents(scene: THREE.Scene, sites: DistrictSite[],
+  options: { mobile: boolean; onReady: () => void; prepare?: (root: THREE.Group) => Promise<unknown>; anisotropy?: number }) {
+  const layout = createMeshyPopulationLayout(sites, options.mobile);
   const walkers = new Set(layout.members.filter(m => m.trip).map(m => m.asset));
   const population = new THREE.Group(); population.name = "journey-meshy-population"; scene.add(population);
   const decor = createMeshyPhaseDecor(sites); population.add(decor);

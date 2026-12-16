@@ -17,7 +17,7 @@ export type MeshyMember = {
 };
 export type MeshyDiscussion = { id: number; station: number; members: number[]; delay: number[]; offset: number };
 
-export function createMeshyPopulationLayout(sites: DistrictSite[], route: [number, number][], stationIndices: number[]) {
+export function createMeshyPopulationLayout(sites: DistrictSite[], mobile: boolean) {
   const members: MeshyMember[] = [], discussions: MeshyDiscussion[] = [];
   const add = (member: Omit<MeshyMember, "id" | "height">) => {
     const id = members.length;
@@ -41,35 +41,42 @@ export function createMeshyPopulationLayout(sites: DistrictSite[], route: [numbe
       });
       discussions.push(group);
     };
-    // Six small compositions, one per station, each showing that station's work.
-    // Nobody walks: commuters and errands were removed to keep the scene calm and light.
+    // Mobile keeps a pair at each station and the full three-person handover.
+    // Select groups before assigning IDs so turn-taking and seating stay in sync.
     if (station === 0) {
       // Concept: a small client briefing, two chairs and a shared idea table.
-      discussion(-20,-9,[{asset:0,seated:true},{asset:1,seated:true},{asset:3}],3.4);
+      const pair = [{asset:0,seated:true},{asset:1,seated:true}];
+      discussion(-20,-9,mobile ? pair : [...pair,{asset:3}],3.4);
     } else if (station === 1) {
       // Design: a facing pair of designers and a short review at the board.
       seat(0,-24,-14,heading+Math.PI/2,"design");seat(1,-20.4,-14,heading-Math.PI/2,"design");
-      discussion(-21,8,[{asset:2},{asset:4}],2.2);
+      if (!mobile) discussion(-21,8,[{asset:2},{asset:4}],2.2);
     } else if (station === 2) {
       // Architecture: the coding floor, two seats in each opposing bank, one at the racks.
       for (let i=0;i<2;i++) {
         seat(i%2,-26+i*4,-14,heading,"code");
-        seat((i+1)%2,-26+i*4,14,heading+Math.PI,"code");
+        if (!mobile) seat((i+1)%2,-26+i*4,14,heading+Math.PI,"code");
       }
-      work(23,10,heading+Math.PI,"repair");
+      if (!mobile) work(23,10,heading+Math.PI,"repair");
     } else if (station === 3) {
       // Runtime: the device lab and two people reviewing a live test.
       seat(0,-24,-11,heading+Math.PI/2,"test");seat(1,-24,-6,heading+Math.PI/2,"test");
-      discussion(20,13,[{asset:2},{asset:4}],2.3);
+      if (!mobile) discussion(20,13,[{asset:2},{asset:4}],2.3);
     } else if (station === 4) {
       // Scale: the operations desk, one person at the racks and a short lead briefing.
-      seat(0,-19,16,heading+Math.PI/2,"operations");seat(1,-19,21,heading+Math.PI/2,"operations");
-      work(12,-27,heading+Math.PI/2,"repair");
+      if (!mobile) {
+        seat(0,-19,16,heading+Math.PI/2,"operations");
+        seat(1,-19,21,heading+Math.PI/2,"operations");
+        work(12,-27,heading+Math.PI/2,"repair");
+      }
       discussion(-24,10,[{asset:3},{asset:2}],2.4);
     } else {
       // Launch: a handover circle and a quiet lounge.
       discussion(-18,2,[{asset:3},{asset:2},{asset:0}],2.5);
-      seat(0,-5,24,heading-Math.PI/2,"lounge");seat(1,-10,24,heading+Math.PI/2,"lounge");
+      if (!mobile) {
+        seat(0,-5,24,heading-Math.PI/2,"lounge");
+        seat(1,-10,24,heading+Math.PI/2,"lounge");
+      }
     }
   });
   return {members,discussions};
